@@ -39,6 +39,7 @@ if [[ ! -d "$RELEASE" ]]; then
     maven:3.9.9-eclipse-temurin-17 mvn -Dmaven.repo.local=/cache -B -ntp -f backend/pom.xml package
   cd "$stage"
   mkdir -p release/app/{.run,reference,frontend-vue}
+  touch release/app/.run/ontology.properties
   cp -R shared frontend-html index.html backend/target/energy.jar release/app/
   cp reference/catalog.json release/app/reference/
   cp -R frontend-vue/dist release/app/frontend-vue/
