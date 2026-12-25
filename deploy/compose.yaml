@@ -5,7 +5,7 @@ services:
     pull_policy: never
     user: "${APP_UID}:${APP_GID}"
     working_dir: /app
-    command: ["java", "-Xms64m", "-Xmx400m", "-jar", "energy.jar"]
+    command: ["java", "-Xms64m", "-Xmx400m", "-Dorg.sqlite.tmpdir=/sqlite-native", "-jar", "energy.jar"]
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -15,6 +15,7 @@ services:
     pids_limit: 180
     tmpfs:
       - /tmp:mode=1777,size=128m
+      - /sqlite-native:exec,nosuid,nodev,mode=0700,uid=${APP_UID},gid=${APP_GID},size=8m
     environment:
       SERVER_ADDRESS: 0.0.0.0
       DB_FILE: /data/demo.sqlite
