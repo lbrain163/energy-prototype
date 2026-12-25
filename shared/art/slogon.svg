@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="7px" height="10px" viewBox="0 0 7 10" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <title>矩形</title>
+    <g id="首页" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <g id="3.1光伏发电" transform="translate(-1853.748503, -178.000000)" fill="#FFFFFF">
+            <g id="编组-5" transform="translate(1526.000000, 160.000000)">
+                <g id="com/条图" transform="translate(34.000000, 0.000000)">
+                    <g id="com/条图-1" transform="translate(0.000000, 18.000000)">
+                        <g id="滑块" transform="translate(293.748503, 0.000000)">
+                            <polygon id="矩形" points="3 0 7 0 4 10 5.69266856e-14 10"></polygon>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+    </g>
+</svg>

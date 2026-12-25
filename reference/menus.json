@@ -1,0 +1,2053 @@
+[
+  {
+    "id": "p1",
+    "title": "首 页",
+    "icon": "icon-home",
+    "children": []
+  },
+  {
+    "id": "g2",
+    "title": "综合监测",
+    "icon": "icon-channel",
+    "children": [
+      {
+        "id": "g3",
+        "title": "点位监控",
+        "icon": "icon-system",
+        "children": [
+          {
+            "id": "p4",
+            "title": "点位监测",
+            "icon": "icon-clipboard",
+            "children": []
+          },
+          {
+            "id": "p5",
+            "title": "设备监测",
+            "icon": "icon-component",
+            "children": []
+          },
+          {
+            "id": "p6",
+            "title": "性能数据历史趋势",
+            "icon": "icon-monitor",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g7",
+        "title": "运行监测",
+        "icon": "icon-build",
+        "children": [
+          {
+            "id": "p8",
+            "title": "备电监测",
+            "icon": "icon-build",
+            "children": []
+          },
+          {
+            "id": "p9",
+            "title": "环境监测",
+            "icon": "icon-build",
+            "children": []
+          },
+          {
+            "id": "p10",
+            "title": "用能监测",
+            "icon": "icon-build",
+            "children": []
+          },
+          {
+            "id": "p11",
+            "title": "光伏监测",
+            "icon": "icon-build",
+            "children": []
+          },
+          {
+            "id": "p12",
+            "title": "保电监测",
+            "icon": "icon-build",
+            "children": []
+          },
+          {
+            "id": "p13",
+            "title": "安防监测",
+            "icon": "icon-build",
+            "children": []
+          },
+          {
+            "id": "p14",
+            "title": "路灯监测",
+            "icon": "icon-build",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p15",
+        "title": "运行看板",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "g16",
+        "title": "光伏分析",
+        "icon": "icon-bloc",
+        "children": []
+      },
+      {
+        "id": "p17",
+        "title": "光伏监测",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g18",
+    "title": "路灯管理",
+    "icon": "icon-file",
+    "children": [
+      {
+        "id": "g19",
+        "title": "资源管理",
+        "icon": "icon-system",
+        "children": [
+          {
+            "id": "p20",
+            "title": "项目管理",
+            "icon": "icon-system",
+            "children": []
+          },
+          {
+            "id": "p21",
+            "title": "道路管理",
+            "icon": "icon-component",
+            "children": []
+          },
+          {
+            "id": "p22",
+            "title": "集控器管理",
+            "icon": "icon-bloc",
+            "children": []
+          },
+          {
+            "id": "p23",
+            "title": "灯杆管理",
+            "icon": "icon-dashboard",
+            "children": []
+          },
+          {
+            "id": "p24",
+            "title": "控制器管理",
+            "icon": "icon-coupon2",
+            "children": []
+          },
+          {
+            "id": "p25",
+            "title": "灯具管理",
+            "icon": "icon-chart",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g26",
+        "title": "调度控制",
+        "icon": "icon-device",
+        "children": [
+          {
+            "id": "p27",
+            "title": "控制策略",
+            "icon": "icon-coupon2",
+            "children": []
+          },
+          {
+            "id": "p28",
+            "title": "策略分配",
+            "icon": "icon-drag",
+            "children": []
+          },
+          {
+            "id": "p29",
+            "title": "实时控制",
+            "icon": "icon-daping",
+            "children": []
+          },
+          {
+            "id": "p30",
+            "title": "分组管理",
+            "icon": "icon-outaccount",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p31",
+        "title": "能耗分析",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p32",
+        "title": "亮灯率",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p33",
+        "title": "用电浮动率",
+        "icon": "icon-build",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g34",
+    "title": "照明节能",
+    "icon": "icon-file",
+    "children": [
+      {
+        "id": "p35",
+        "title": "项目详情",
+        "icon": "icon-file",
+        "children": []
+      },
+      {
+        "id": "p36",
+        "title": "节电分析",
+        "icon": "icon-codegen",
+        "children": []
+      },
+      {
+        "id": "p37",
+        "title": "收益分析",
+        "icon": "icon-codegen",
+        "children": []
+      },
+      {
+        "id": "g38",
+        "title": "调度控制",
+        "icon": "icon-system",
+        "children": [
+          {
+            "id": "p39",
+            "title": "调度策略",
+            "icon": "icon-jobmgr",
+            "children": []
+          },
+          {
+            "id": "p40",
+            "title": "分组配置",
+            "icon": "icon-codegen",
+            "children": []
+          },
+          {
+            "id": "p41",
+            "title": "策略分配",
+            "icon": "icon-toread",
+            "children": []
+          },
+          {
+            "id": "p42",
+            "title": "情景模式",
+            "icon": "icon-monitor",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g43",
+    "title": "调度控制",
+    "icon": "icon-system",
+    "children": [
+      {
+        "id": "p44",
+        "title": "调控总览",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p45",
+        "title": "控制策略",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p46",
+        "title": "策略配置",
+        "icon": "icon-build",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g47",
+    "title": "光伏应用",
+    "icon": "icon-city",
+    "children": [
+      {
+        "id": "p48",
+        "title": "发电统计分析",
+        "icon": "icon-task",
+        "children": []
+      },
+      {
+        "id": "p49",
+        "title": "发电统计",
+        "icon": "icon-task",
+        "children": []
+      },
+      {
+        "id": "p50",
+        "title": "效益测算",
+        "icon": "icon-list",
+        "children": []
+      },
+      {
+        "id": "g51",
+        "title": "经营稽核",
+        "icon": "icon-chart",
+        "children": [
+          {
+            "id": "p52",
+            "title": "应付出账明细",
+            "children": []
+          },
+          {
+            "id": "p53",
+            "title": "运营稽核总览",
+            "children": []
+          },
+          {
+            "id": "p54",
+            "title": "运营稽核统计",
+            "children": []
+          },
+          {
+            "id": "p55",
+            "title": "光伏稽核报告",
+            "children": []
+          },
+          {
+            "id": "p56",
+            "title": "实际出账管理",
+            "children": []
+          },
+          {
+            "id": "p57",
+            "title": "回款报账明细",
+            "children": []
+          },
+          {
+            "id": "p58",
+            "title": "折扣电价管理",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g59",
+        "title": "结算管理",
+        "icon": "icon-jobmgr",
+        "children": [
+          {
+            "id": "p60",
+            "title": "账单审批",
+            "icon": "icon-coupon2",
+            "children": []
+          },
+          {
+            "id": "p61",
+            "title": "电量结算",
+            "icon": "icon-price",
+            "children": []
+          },
+          {
+            "id": "p62",
+            "title": "电费结算",
+            "icon": "icon-purse",
+            "children": []
+          },
+          {
+            "id": "p63",
+            "title": "折扣率管理",
+            "icon": "icon-email",
+            "children": []
+          },
+          {
+            "id": "p64",
+            "title": "电价管理",
+            "icon": "icon-price",
+            "children": []
+          },
+          {
+            "id": "p65",
+            "title": "用能分配",
+            "icon": "icon-electricity",
+            "children": []
+          },
+          {
+            "id": "p66",
+            "title": "冻结时间",
+            "icon": "icon-record",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p67",
+        "title": "并网点分析",
+        "icon": "icon-collect",
+        "children": []
+      },
+      {
+        "id": "p68",
+        "title": "设备发电-新",
+        "icon": "icon-chart",
+        "children": []
+      },
+      {
+        "id": "g69",
+        "title": "功率预测",
+        "icon": "icon-build",
+        "children": [
+          {
+            "id": "p70",
+            "title": "短期预测",
+            "icon": "icon-schedule",
+            "children": []
+          },
+          {
+            "id": "p71",
+            "title": "超短期预测",
+            "icon": "icon-monitor",
+            "children": []
+          },
+          {
+            "id": "p72",
+            "title": "地区预测配置",
+            "icon": "icon-statistics",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p73",
+        "title": "故障分析",
+        "icon": "icon-convert",
+        "children": []
+      },
+      {
+        "id": "p74",
+        "title": "故障诊断",
+        "icon": "icon-401",
+        "children": []
+      },
+      {
+        "id": "p75",
+        "title": "异常监控",
+        "children": []
+      },
+      {
+        "id": "g76",
+        "title": "接口管理",
+        "icon": "icon-jobmgr",
+        "children": [
+          {
+            "id": "p77",
+            "title": "设备上报统计",
+            "icon": "icon-file",
+            "children": []
+          },
+          {
+            "id": "p78",
+            "title": "同步管理",
+            "icon": "icon-codegen",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p79",
+        "title": "光伏总览-旧",
+        "icon": "icon-dashboard",
+        "children": []
+      },
+      {
+        "id": "p80",
+        "title": "光伏总览",
+        "icon": "icon-dashboard",
+        "children": []
+      },
+      {
+        "id": "p81",
+        "title": "运行分析-新",
+        "icon": "icon-convert",
+        "children": []
+      },
+      {
+        "id": "p82",
+        "title": "经营稽核总览",
+        "children": []
+      },
+      {
+        "id": "p83",
+        "title": "白名单管理",
+        "children": []
+      },
+      {
+        "id": "p84",
+        "title": "白名单审批",
+        "children": []
+      },
+      {
+        "id": "g85",
+        "title": "风控中心",
+        "icon": "icon-chart",
+        "children": [
+          {
+            "id": "p86",
+            "title": "风控概览",
+            "icon": "icon-chart",
+            "children": []
+          },
+          {
+            "id": "p87",
+            "title": "周期发电量异常报表",
+            "icon": "icon-chart",
+            "children": []
+          },
+          {
+            "id": "p88",
+            "title": "累计发电量异常报表",
+            "icon": "icon-chart",
+            "children": []
+          },
+          {
+            "id": "p89",
+            "title": "点位小时缺失异常报表",
+            "icon": "icon-chart",
+            "children": []
+          },
+          {
+            "id": "p90",
+            "title": "设备上报风险异常报表",
+            "icon": "icon-chart",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g91",
+    "title": "油机发电",
+    "icon": "icon-daping",
+    "children": [
+      {
+        "id": "p92",
+        "title": "油机运行监测",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p93",
+        "title": "实时发电管理",
+        "icon": "icon-electricity",
+        "children": []
+      },
+      {
+        "id": "p94",
+        "title": "历史发电管理",
+        "icon": "icon-electricity",
+        "children": []
+      },
+      {
+        "id": "p95",
+        "title": "油机控制管理",
+        "icon": "icon-codegen",
+        "children": []
+      },
+      {
+        "id": "g96",
+        "title": "油机维保管理",
+        "icon": "icon-task-list",
+        "children": [
+          {
+            "id": "p97",
+            "title": "运行时长统计",
+            "icon": "icon-coupon",
+            "children": []
+          },
+          {
+            "id": "p98",
+            "title": "油机维保工单",
+            "icon": "icon-coupon2",
+            "children": []
+          },
+          {
+            "id": "p99",
+            "title": "维保周期配置",
+            "icon": "icon-theme",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p100",
+        "title": "油机启停记录",
+        "icon": "icon-collect",
+        "children": []
+      },
+      {
+        "id": "p101",
+        "title": "站址停电明细",
+        "icon": "icon-schedule",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g102",
+    "title": "能耗管理",
+    "icon": "icon-device",
+    "children": [
+      {
+        "id": "p103",
+        "title": "能耗概览",
+        "icon": "icon-bloc",
+        "children": []
+      },
+      {
+        "id": "g104",
+        "title": "能耗统计",
+        "icon": "icon-tree",
+        "children": [
+          {
+            "id": "p105",
+            "title": "电量拓扑",
+            "children": []
+          },
+          {
+            "id": "p106",
+            "title": "自来水拓扑",
+            "children": []
+          },
+          {
+            "id": "p107",
+            "title": "天然气拓扑",
+            "children": []
+          },
+          {
+            "id": "p108",
+            "title": "能源流向图",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g109",
+        "title": "用能诊断",
+        "icon": "icon-tool",
+        "children": [
+          {
+            "id": "p110",
+            "title": "电能质量分析",
+            "icon": "icon-chart",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g111",
+        "title": "运行系统",
+        "icon": "icon-statistics",
+        "children": [
+          {
+            "id": "p112",
+            "title": "暖通系统监控",
+            "icon": "icon-build",
+            "children": []
+          },
+          {
+            "id": "p113",
+            "title": "配电系统",
+            "icon": "icon-bug",
+            "children": []
+          },
+          {
+            "id": "p114",
+            "title": "空调系统",
+            "icon": "icon-bloc",
+            "children": []
+          },
+          {
+            "id": "p115",
+            "title": "照明系统",
+            "icon": "icon-build",
+            "children": []
+          },
+          {
+            "id": "p116",
+            "title": "给排水系统",
+            "icon": "icon-channel",
+            "children": []
+          },
+          {
+            "id": "p117",
+            "title": "储能系统",
+            "icon": "icon-car",
+            "children": []
+          },
+          {
+            "id": "p118",
+            "title": "充电桩系统",
+            "icon": "icon-chart",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p119",
+        "title": "优化调控",
+        "icon": "icon-done",
+        "children": []
+      },
+      {
+        "id": "p120",
+        "title": "能源绩效",
+        "icon": "icon-chart",
+        "children": []
+      },
+      {
+        "id": "g121",
+        "title": "报告管理",
+        "icon": "icon-clipboard",
+        "children": [
+          {
+            "id": "g122",
+            "title": "统计运行报表",
+            "icon": "icon-build",
+            "children": [
+              {
+                "id": "p123",
+                "title": "运行报表",
+                "icon": "icon-file",
+                "children": []
+              },
+              {
+                "id": "p124",
+                "title": "供暖统计汇总",
+                "icon": "icon-excel",
+                "children": []
+              },
+              {
+                "id": "p125",
+                "title": "供暖分时运行",
+                "icon": "icon-excel",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "p126",
+            "title": "用能报告",
+            "icon": "icon-file",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p127",
+        "title": "费价模型",
+        "icon": "icon-price",
+        "children": []
+      },
+      {
+        "id": "p128",
+        "title": "项目大屏",
+        "icon": "icon-dashboard",
+        "children": []
+      },
+      {
+        "id": "g129",
+        "title": "优化调度",
+        "icon": "icon-temperature",
+        "children": [
+          {
+            "id": "g130",
+            "title": "制冷系统",
+            "icon": "icon-system",
+            "children": [
+              {
+                "id": "p131",
+                "title": "策略配置",
+                "icon": "icon-bloc",
+                "children": []
+              },
+              {
+                "id": "p132",
+                "title": "策略部署",
+                "icon": "icon-401",
+                "children": []
+              },
+              {
+                "id": "p133",
+                "title": "调度指令",
+                "icon": "icon-battery",
+                "children": []
+              },
+              {
+                "id": "p134",
+                "title": "执行反馈",
+                "icon": "icon-bug",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "g135",
+            "title": "通风空调系统",
+            "icon": "icon-battery",
+            "children": [
+              {
+                "id": "p136",
+                "title": "策略配置",
+                "icon": "icon-cabinet",
+                "children": []
+              },
+              {
+                "id": "p137",
+                "title": "策略部署",
+                "icon": "icon-cabinet",
+                "children": []
+              },
+              {
+                "id": "p138",
+                "title": "调度指令",
+                "icon": "icon-cabinet",
+                "children": []
+              },
+              {
+                "id": "p139",
+                "title": "执行反馈",
+                "icon": "icon-cabinet",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "g140",
+            "title": "供热系统",
+            "icon": "icon-battery",
+            "children": [
+              {
+                "id": "p141",
+                "title": "策略配置",
+                "icon": "icon-cabinet",
+                "children": []
+              },
+              {
+                "id": "p142",
+                "title": "策略部署",
+                "icon": "icon-cabinet",
+                "children": []
+              },
+              {
+                "id": "p143",
+                "title": "调度指令",
+                "icon": "icon-cabinet",
+                "children": []
+              },
+              {
+                "id": "p144",
+                "title": "执行反馈",
+                "icon": "icon-cabinet",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g145",
+        "title": "智能控制(旧)",
+        "icon": "icon-cascader",
+        "children": [
+          {
+            "id": "g146",
+            "title": "策略管理",
+            "icon": "icon-build",
+            "children": [
+              {
+                "id": "p147",
+                "title": "时序策略库",
+                "icon": "icon-component",
+                "children": []
+              },
+              {
+                "id": "g148",
+                "title": "联动策略库",
+                "icon": "icon-tree",
+                "children": [
+                  {
+                    "id": "p149",
+                    "title": "制冷策略配置",
+                    "icon": "icon-component",
+                    "children": []
+                  },
+                  {
+                    "id": "p150",
+                    "title": "供热策略配置",
+                    "icon": "icon-component",
+                    "children": []
+                  },
+                  {
+                    "id": "p151",
+                    "title": "通风策略配置",
+                    "icon": "icon-component",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g152",
+            "title": "策略部署",
+            "icon": "icon-build",
+            "children": [
+              {
+                "id": "p153",
+                "title": "时序策略部署",
+                "icon": "icon-done",
+                "children": []
+              },
+              {
+                "id": "g154",
+                "title": "联动策略部署",
+                "icon": "icon-tree",
+                "children": [
+                  {
+                    "id": "p155",
+                    "title": "制冷策略部署",
+                    "icon": "icon-component",
+                    "children": []
+                  },
+                  {
+                    "id": "p156",
+                    "title": "供热策略部署",
+                    "icon": "icon-component",
+                    "children": []
+                  },
+                  {
+                    "id": "p157",
+                    "title": "通风策略部署",
+                    "icon": "icon-component",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g158",
+            "title": "调度指令",
+            "icon": "icon-build",
+            "children": [
+              {
+                "id": "p159",
+                "title": "制冷调度指令",
+                "icon": "icon-component",
+                "children": []
+              },
+              {
+                "id": "p160",
+                "title": "供热调度指令",
+                "icon": "icon-component",
+                "children": []
+              },
+              {
+                "id": "p161",
+                "title": "通风调度指令",
+                "icon": "icon-component",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "g162",
+            "title": "执行反馈",
+            "icon": "icon-build",
+            "children": [
+              {
+                "id": "p163",
+                "title": "制冷执行反馈",
+                "icon": "icon-component",
+                "children": []
+              },
+              {
+                "id": "p164",
+                "title": "供热执行反馈",
+                "icon": "icon-component",
+                "children": []
+              },
+              {
+                "id": "p165",
+                "title": "通风执行反馈",
+                "icon": "icon-component",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g166",
+        "title": "智能控制",
+        "icon": "icon-area",
+        "children": [
+          {
+            "id": "g167",
+            "title": "策略管理",
+            "icon": "icon-build",
+            "children": [
+              {
+                "id": "p168",
+                "title": "时序策略库",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "g169",
+            "title": "策略部署",
+            "icon": "icon-education",
+            "children": [
+              {
+                "id": "p170",
+                "title": "时序策略部署",
+                "icon": "icon-excel",
+                "children": []
+              },
+              {
+                "id": "p171",
+                "title": "联动策略部署",
+                "icon": "icon-component",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "p172",
+            "title": "控制待办",
+            "icon": "icon-edit",
+            "children": []
+          },
+          {
+            "id": "p173",
+            "title": "控制日志",
+            "icon": "icon-excel",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p174",
+        "title": "能耗项目",
+        "icon": "icon-component",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g175",
+    "title": "用电安全",
+    "icon": "icon-druid",
+    "children": [
+      {
+        "id": "p176",
+        "title": "电能质量分析",
+        "icon": "icon-chart",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g177",
+    "title": "节能模块",
+    "icon": "icon-build",
+    "children": [
+      {
+        "id": "g178",
+        "title": "空调智控管理",
+        "icon": "icon-bloc",
+        "children": [
+          {
+            "id": "p179",
+            "title": "空调概览",
+            "icon": "icon-collect",
+            "children": []
+          },
+          {
+            "id": "p180",
+            "title": "智能监控",
+            "icon": "icon-component",
+            "children": []
+          },
+          {
+            "id": "p181",
+            "title": "实时状态",
+            "icon": "icon-convert",
+            "children": []
+          },
+          {
+            "id": "p182",
+            "title": "数据明细",
+            "icon": "icon-component",
+            "children": []
+          },
+          {
+            "id": "p183",
+            "title": "智能策略",
+            "icon": "icon-collect",
+            "children": []
+          },
+          {
+            "id": "p184",
+            "title": "能效分析",
+            "icon": "icon-contacts",
+            "children": []
+          },
+          {
+            "id": "p185",
+            "title": "能效报表",
+            "icon": "icon-cabinet",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g186",
+        "title": "照明智控管理",
+        "icon": "icon-channel",
+        "children": [
+          {
+            "id": "p187",
+            "title": "照明概览",
+            "icon": "icon-coupon",
+            "children": []
+          },
+          {
+            "id": "p188",
+            "title": "智能监控",
+            "icon": "icon-online",
+            "children": []
+          },
+          {
+            "id": "p189",
+            "title": "实时状态",
+            "icon": "icon-cabinet",
+            "children": []
+          },
+          {
+            "id": "p190",
+            "title": "数据明细",
+            "icon": "icon-codegen",
+            "children": []
+          },
+          {
+            "id": "p191",
+            "title": "智能策略",
+            "icon": "icon-contacts",
+            "children": []
+          },
+          {
+            "id": "p192",
+            "title": "能效分析",
+            "icon": "icon-chart",
+            "children": []
+          },
+          {
+            "id": "p193",
+            "title": "能效报表",
+            "icon": "icon-contacts",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p194",
+        "title": "用能概览",
+        "icon": "icon-coupon2",
+        "children": []
+      },
+      {
+        "id": "p195",
+        "title": "用能查询",
+        "icon": "icon-cabinet",
+        "children": []
+      },
+      {
+        "id": "p196",
+        "title": "支路用能",
+        "icon": "icon-bloc",
+        "children": []
+      },
+      {
+        "id": "p197",
+        "title": "区域用能",
+        "icon": "icon-bloc",
+        "children": []
+      },
+      {
+        "id": "p198",
+        "title": "分项用能",
+        "icon": "icon-bloc",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g199",
+    "title": "汽车充电",
+    "icon": "icon-cabinet",
+    "children": [
+      {
+        "id": "p200",
+        "title": "运行监测",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p201",
+        "title": "充电管理",
+        "icon": "icon-chart",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g202",
+    "title": "低速充电",
+    "icon": "icon-outaccount",
+    "children": [
+      {
+        "id": "p203",
+        "title": "运行监测",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p204",
+        "title": "充电管理",
+        "icon": "icon-chart",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g205",
+    "title": "换电管理",
+    "icon": "icon-cabinet",
+    "children": [
+      {
+        "id": "p206",
+        "title": "运行监测",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p207",
+        "title": "换电管理",
+        "icon": "icon-chart",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g208",
+    "title": "维护管理",
+    "icon": "icon-build",
+    "children": [
+      {
+        "id": "g209",
+        "title": "告警管理",
+        "icon": "icon-warning",
+        "children": [
+          {
+            "id": "p210",
+            "title": "活动告警",
+            "icon": "icon-warning",
+            "children": []
+          },
+          {
+            "id": "p211",
+            "title": "历史告警",
+            "icon": "icon-warning",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g212",
+        "title": "工单管理",
+        "icon": "icon-coupon2",
+        "children": [
+          {
+            "id": "p213",
+            "title": "故障工单",
+            "icon": "icon-related",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p214",
+        "title": "巡检任务",
+        "icon": "icon-build",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g215",
+    "title": "储能管理",
+    "icon": "icon-electricity",
+    "children": [
+      {
+        "id": "p216",
+        "title": "首页大屏",
+        "icon": "icon-dashboard",
+        "children": []
+      },
+      {
+        "id": "p217",
+        "title": "储能站点管理",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p218",
+        "title": "单站策略管理",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p219",
+        "title": "站点状态监控",
+        "icon": "icon-file",
+        "children": []
+      },
+      {
+        "id": "g220",
+        "title": "储能在线监测",
+        "icon": "icon-monitor",
+        "children": [
+          {
+            "id": "p221",
+            "title": "电池安全预警",
+            "icon": "icon-warning",
+            "children": []
+          },
+          {
+            "id": "p222",
+            "title": "电池运行监测",
+            "icon": "icon-battery",
+            "children": []
+          },
+          {
+            "id": "p223",
+            "title": "电池健康分析",
+            "icon": "icon-validCode",
+            "children": []
+          },
+          {
+            "id": "p224",
+            "title": "电站趋势分析",
+            "icon": "icon-monitor",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "p225",
+    "title": "基准值设置",
+    "icon": "icon-edit",
+    "children": []
+  },
+  {
+    "id": "g226",
+    "title": "应急发电配置模块",
+    "icon": "icon-component",
+    "children": [
+      {
+        "id": "p227",
+        "title": "发电点位",
+        "icon": "icon-indent",
+        "children": []
+      },
+      {
+        "id": "g228",
+        "title": "发电队伍",
+        "icon": "icon-indent",
+        "children": [
+          {
+            "id": "p229",
+            "title": "发电公司",
+            "icon": "icon-component",
+            "children": []
+          },
+          {
+            "id": "p230",
+            "title": "发电人员",
+            "icon": "icon-peoples",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g231",
+        "title": "客户信息",
+        "icon": "icon-international",
+        "children": [
+          {
+            "id": "p232",
+            "title": "客户登记",
+            "icon": "icon-collect",
+            "children": []
+          },
+          {
+            "id": "p233",
+            "title": "微信账号",
+            "icon": "icon-convert",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g234",
+        "title": "计费配置",
+        "icon": "icon-component",
+        "children": [
+          {
+            "id": "p235",
+            "title": "区域计费",
+            "icon": "icon-area",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g236",
+    "title": "统计报表",
+    "icon": "icon-druid",
+    "children": [
+      {
+        "id": "p237",
+        "title": "停电报表",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "g238",
+        "title": "路灯报表",
+        "icon": "icon-excel",
+        "children": [
+          {
+            "id": "p239",
+            "title": "亮灯率",
+            "icon": "icon-chart",
+            "children": []
+          },
+          {
+            "id": "p240",
+            "title": "用电浮动率",
+            "icon": "icon-build",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g241",
+        "title": "运行报表",
+        "icon": "icon-file",
+        "children": [
+          {
+            "id": "p242",
+            "title": "FSU动态在线分析",
+            "icon": "icon-channel",
+            "children": []
+          },
+          {
+            "id": "p243",
+            "title": "厂商FSU动态在线分析",
+            "icon": "icon-daping",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g244",
+        "title": "告警统计",
+        "icon": "icon-file",
+        "children": [
+          {
+            "id": "p245",
+            "title": "告警报表",
+            "icon": "icon-build",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g246",
+        "title": "油机报表",
+        "icon": "icon-file",
+        "children": [
+          {
+            "id": "p247",
+            "title": "云控油机运营报表",
+            "icon": "icon-system",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g248",
+        "title": "市电分析",
+        "icon": "icon-file",
+        "children": [
+          {
+            "id": "p249",
+            "title": "市电停电分析",
+            "icon": "icon-area",
+            "children": []
+          },
+          {
+            "id": "p250",
+            "title": "三相不平衡分析",
+            "icon": "icon-system",
+            "children": []
+          },
+          {
+            "id": "p251",
+            "title": "电压波动分析",
+            "icon": "icon-monitor",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "g252",
+        "title": "运维报表",
+        "icon": "icon-file",
+        "children": [
+          {
+            "id": "p253",
+            "title": "备电工单处理统计表",
+            "icon": "icon-system",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p254",
+        "title": "历史数据管理",
+        "icon": "icon-chart",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g255",
+    "title": "服务报告",
+    "icon": "icon-jobmgr",
+    "children": [
+      {
+        "id": "p256",
+        "title": "模板管理",
+        "icon": "icon-convert",
+        "children": []
+      },
+      {
+        "id": "p257",
+        "title": "备电服务报告",
+        "icon": "icon-coupon2",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g258",
+    "title": "碳核算",
+    "icon": "icon-battery",
+    "children": [
+      {
+        "id": "p259",
+        "title": "模拟碳核算",
+        "icon": "icon-convert",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g260",
+    "title": "运营管理",
+    "icon": "icon-channel",
+    "children": [
+      {
+        "id": "p261",
+        "title": "合同管理",
+        "icon": "icon-collect",
+        "children": []
+      },
+      {
+        "id": "p262",
+        "title": "客户管理",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p263",
+        "title": "短信管理",
+        "icon": "icon-message",
+        "children": []
+      },
+      {
+        "id": "p264",
+        "title": "通知公告",
+        "icon": "icon-message",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g265",
+    "title": "资源管理",
+    "icon": "icon-file",
+    "children": [
+      {
+        "id": "p266",
+        "title": "站址管理",
+        "icon": "icon-station",
+        "children": []
+      },
+      {
+        "id": "p267",
+        "title": "设备管理",
+        "icon": "icon-device",
+        "children": []
+      },
+      {
+        "id": "p268",
+        "title": "项目管理",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p269",
+        "title": "报文管理",
+        "icon": "icon-daping",
+        "children": []
+      },
+      {
+        "id": "p270",
+        "title": "支路管理",
+        "icon": "icon-outdent",
+        "children": []
+      },
+      {
+        "id": "p271",
+        "title": "能运项目管理",
+        "icon": "icon-jobmgr",
+        "children": []
+      },
+      {
+        "id": "p272",
+        "title": "项目集管理",
+        "icon": "icon-task-list",
+        "children": []
+      },
+      {
+        "id": "p273",
+        "title": "项目管理",
+        "icon": "icon-list",
+        "children": []
+      },
+      {
+        "id": "p274",
+        "title": "新建项目",
+        "icon": "icon-edit",
+        "children": []
+      },
+      {
+        "id": "p275",
+        "title": "项目配置",
+        "icon": "icon-tool",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g276",
+    "title": "配置管理",
+    "icon": "icon-dict",
+    "children": [
+      {
+        "id": "p277",
+        "title": "客户应用配置",
+        "icon": "icon-component",
+        "children": []
+      },
+      {
+        "id": "p278",
+        "title": "图标管理",
+        "icon": "icon-redis",
+        "children": []
+      },
+      {
+        "id": "p279",
+        "title": "短信模版",
+        "icon": "icon-email",
+        "children": []
+      },
+      {
+        "id": "p280",
+        "title": "组件配置",
+        "icon": "icon-coupon",
+        "children": []
+      },
+      {
+        "id": "p281",
+        "title": "大屏组件库",
+        "icon": "icon-coupon",
+        "children": []
+      },
+      {
+        "id": "p282",
+        "title": "运行系统组件库",
+        "icon": "icon-bloc",
+        "children": []
+      },
+      {
+        "id": "p283",
+        "title": "全景模板配置",
+        "icon": "icon-clipboard",
+        "children": []
+      },
+      {
+        "id": "g284",
+        "title": "门户后台管理",
+        "icon": "icon-component",
+        "children": [
+          {
+            "id": "g285",
+            "title": "用户行为统计",
+            "icon": "icon-user-mgr",
+            "children": [
+              {
+                "id": "p286",
+                "title": "统计分析",
+                "children": []
+              },
+              {
+                "id": "p287",
+                "title": "数据详情",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "p288",
+            "title": "产品信息管理",
+            "icon": "icon-dict",
+            "children": []
+          },
+          {
+            "id": "p289",
+            "title": "用户留言管理",
+            "icon": "icon-form",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "p290",
+        "title": "报表配置",
+        "icon": "icon-channel",
+        "children": []
+      },
+      {
+        "id": "p291",
+        "title": "告警压制",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p292",
+        "title": "点位全景模板",
+        "icon": "icon-price",
+        "children": []
+      },
+      {
+        "id": "p293",
+        "title": "设备关联信号量",
+        "icon": "icon-convert",
+        "children": []
+      },
+      {
+        "id": "p294",
+        "title": "登录页配置",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p295",
+        "title": "信号量配置",
+        "icon": "icon-clipboard",
+        "children": []
+      },
+      {
+        "id": "p296",
+        "title": "能耗信号量管理",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p297",
+        "title": "算法配置",
+        "icon": "icon-jobmgr",
+        "children": []
+      },
+      {
+        "id": "p298",
+        "title": "图片组件库",
+        "icon": "icon-contacts",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g299",
+    "title": "系统设置",
+    "icon": "icon-system",
+    "children": [
+      {
+        "id": "p300",
+        "title": "用户管理",
+        "icon": "icon-user",
+        "children": []
+      },
+      {
+        "id": "p301",
+        "title": "邮件日志",
+        "icon": "icon-record",
+        "children": []
+      },
+      {
+        "id": "p302",
+        "title": "信号量管理",
+        "icon": "icon-outdent",
+        "children": []
+      },
+      {
+        "id": "p303",
+        "title": "角色管理",
+        "icon": "icon-peoples",
+        "children": []
+      },
+      {
+        "id": "p304",
+        "title": "菜单管理",
+        "icon": "icon-tree-table",
+        "children": []
+      },
+      {
+        "id": "p305",
+        "title": "邮件配置",
+        "icon": "icon-postal",
+        "children": []
+      },
+      {
+        "id": "p306",
+        "title": "字典管理",
+        "icon": "icon-dict",
+        "children": []
+      },
+      {
+        "id": "p307",
+        "title": "组织架构",
+        "icon": "icon-tree",
+        "children": []
+      },
+      {
+        "id": "p308",
+        "title": "图片管理",
+        "icon": "icon-device",
+        "children": []
+      },
+      {
+        "id": "p309",
+        "title": "业务管理",
+        "icon": "icon-redis",
+        "children": []
+      },
+      {
+        "id": "p310",
+        "title": "行业管理",
+        "icon": "icon-outdent",
+        "children": []
+      },
+      {
+        "id": "p311",
+        "title": "参数设置",
+        "icon": "icon-edit",
+        "children": []
+      },
+      {
+        "id": "p312",
+        "title": "行政区域",
+        "icon": "icon-international",
+        "children": []
+      },
+      {
+        "id": "p313",
+        "title": "文件管理",
+        "icon": "icon-clipboard",
+        "children": []
+      },
+      {
+        "id": "p314",
+        "title": "个性化配置",
+        "icon": "icon-edit",
+        "children": []
+      },
+      {
+        "id": "p315",
+        "title": "APP版本管理",
+        "icon": "icon-tags",
+        "children": []
+      },
+      {
+        "id": "p316",
+        "title": "任务管理",
+        "icon": "icon-build",
+        "children": []
+      },
+      {
+        "id": "p317",
+        "title": "微信用户授权",
+        "icon": "icon-battery",
+        "children": []
+      },
+      {
+        "id": "p318",
+        "title": "数据查询",
+        "icon": "icon-done",
+        "children": []
+      },
+      {
+        "id": "p319",
+        "title": "数字人问题配置",
+        "icon": "icon-daping",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g320",
+    "title": "经营概览",
+    "icon": "icon-chart",
+    "children": [
+      {
+        "id": "p321",
+        "title": "经营仪表盘",
+        "icon": "icon-chart",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "p322",
+    "title": "能源门户",
+    "icon": "icon-home",
+    "children": []
+  },
+  {
+    "id": "g323",
+    "title": "能耗管理Old",
+    "icon": "icon-city",
+    "children": [
+      {
+        "id": "p324",
+        "title": "能耗统计",
+        "icon": "icon-clipboard",
+        "children": []
+      },
+      {
+        "id": "p325",
+        "title": "供能配置",
+        "icon": "icon-component",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "g326",
+    "title": "系统监控",
+    "icon": "icon-monitor",
+    "children": [
+      {
+        "id": "p327",
+        "title": "在线用户",
+        "icon": "icon-online",
+        "children": []
+      },
+      {
+        "id": "p328",
+        "title": "数据监控",
+        "icon": "icon-druid",
+        "children": []
+      },
+      {
+        "id": "p329",
+        "title": "服务监控",
+        "icon": "icon-server",
+        "children": []
+      },
+      {
+        "id": "p330",
+        "title": "报表工具",
+        "icon": "icon-codegen",
+        "children": []
+      },
+      {
+        "id": "g331",
+        "title": "日志监控",
+        "icon": "icon-log",
+        "children": [
+          {
+            "id": "p332",
+            "title": "操作日志",
+            "icon": "icon-form",
+            "children": []
+          },
+          {
+            "id": "p333",
+            "title": "登录日志",
+            "icon": "icon-logininfor",
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="fold" viewBox="0 0 20 20"><path d="M2 4h16M9 8h9M9 12h9M2 16h16"/><path fill="currentColor" stroke="none" d="M2 10l4-3v6z"/></symbol>
+<symbol id="task" viewBox="0 0 20 20"><path d="M10 2v11M4 7l6 6 6-6M2 17h16"/></symbol>
+<symbol id="screen" viewBox="0 0 20 20"><rect x="2" y="2.5" width="16" height="11.5" rx="2"/><path d="M10 14v4M6 18h8"/></symbol>
+<symbol id="search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.7"/><path d="M13 13l4.5 4.5"/></symbol>
+<symbol id="bell" viewBox="0 0 20 20"><path d="M1.5 15h17M4 15V9c0-9 12-9 12 0v6M10 1v1.5M8.5 17q1.5 2 3 0"/></symbol>
+<symbol id="more" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path d="M5.5 10h1M9.5 10h1M13.5 10h1" stroke-linecap="round" stroke-width="2.5"/></symbol>
+<symbol id="user" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="currentColor" stroke="none"/><path fill="var(--avatar,white)" stroke="none" d="M7 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4.5 16a5.5 5.5 0 0 1 11 0"/></symbol>
+<symbol id="reset" viewBox="0 0 20 20"><path d="M3.5 3v5h5M4 7a7 7 0 1 1 0 6"/></symbol>
+<symbol id="expand" viewBox="0 0 20 20"><path d="M2.5 3h5l2 2h8v12h-15zM10 8v6M7 11h6"/></symbol>
+<symbol id="grid" viewBox="0 0 20 20"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z"/></symbol>
+<symbol id="list" viewBox="0 0 20 20"><path d="M6 4h12M6 10h12M6 16h12M2 4h2M2 10h2M2 16h2" stroke-width="2"/></symbol>
+</svg>

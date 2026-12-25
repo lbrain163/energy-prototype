@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="12px" height="12px" viewBox="0 0 12 12" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <title>icon_离线率</title>
+    <defs>
+        <circle id="path-1" cx="6" cy="6" r="2.57142857"></circle>
+        <filter x="-233.3%" y="-233.3%" width="566.7%" height="566.7%" filterUnits="objectBoundingBox" id="filter-2">
+            <feOffset dx="0" dy="0" in="SourceAlpha" result="shadowOffsetOuter1"></feOffset>
+            <feGaussianBlur stdDeviation="4" in="shadowOffsetOuter1" result="shadowBlurOuter1"></feGaussianBlur>
+            <feColorMatrix values="0 0 0 0 1   0 0 0 0 0.180392157   0 0 0 0 0.180392157  0 0 0 0.7 0" type="matrix" in="shadowBlurOuter1"></feColorMatrix>
+        </filter>
+        <linearGradient x1="50%" y1="0%" x2="50%" y2="98.6908599%" id="linearGradient-3">
+            <stop stop-color="#F76060" offset="0%"></stop>
+            <stop stop-color="#F76060" stop-opacity="0" offset="100%"></stop>
+        </linearGradient>
+    </defs>
+    <g id="首页" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <g id="1.2全景展示_统计模式" transform="translate(-1539.000000, -698.000000)">
+            <g id="工单管理" transform="translate(1527.000000, 685.000000)">
+                <g id="icon_离线率" transform="translate(12.000000, 13.000000)">
+                    <g id="椭圆形">
+                        <use fill="black" fill-opacity="1" filter="url(#filter-2)" xlink:href="#path-1"></use>
+                        <use fill="#F76060" fill-rule="evenodd" xlink:href="#path-1"></use>
+                    </g>
+                    <circle id="椭圆形备份-2" stroke="url(#linearGradient-3)" stroke-width="0.5" opacity="0.699999988" cx="6" cy="6" r="6"></circle>
+                </g>
+            </g>
+        </g>
+    </g>
+</svg>

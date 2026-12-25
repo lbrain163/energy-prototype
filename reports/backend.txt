@@ -1,0 +1,12 @@
+-------------------------------------------------------------------------------
+Test set: local.energy.ApiControllerTest
+-------------------------------------------------------------------------------
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.462 s - in local.energy.ApiControllerTest
+-------------------------------------------------------------------------------
+Test set: local.energy.CatalogStoreTest
+-------------------------------------------------------------------------------
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.527 s - in local.energy.CatalogStoreTest
+-------------------------------------------------------------------------------
+Test set: local.energy.SchemaUpgradeTest
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s - in local.energy.SchemaUpgradeTest

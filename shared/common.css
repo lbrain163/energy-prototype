@@ -1,0 +1,80 @@
+@import url('./portal.css');
+.hm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:20px;color:#303133;font-size:14px}
+.hm-grid article{background:#fff;border:1px solid #ebeef5;border-radius:4px;min-width:0;padding:20px;box-shadow:0 2px 12px #0000001a;box-sizing:border-box}
+.hm-grid article>header{padding:18px 20px;margin:-20px -20px 20px;height:55px;border-bottom:1px solid #ebeef5;font-size:16px;line-height:19px}
+.hm-grid button{color:inherit;cursor:pointer;font:inherit;background:none;border:0;padding:0}
+.hm-grid button:hover{color:#ff6a6c}
+.hm-alarms,.hm-orders-box,.hm-devices{grid-column:span 2}
+.hm-pending,.hm-alarms{height:341px}
+.hm-tabs{height:40px;border-bottom:2px solid #e4e7ed;display:flex;gap:40px;margin-bottom:14px}
+.hm-tabs button{height:40px}
+.hm-tabs button:last-child{margin-left:auto}
+.hm-tabs .active{color:#ff6267;border-bottom:2px solid;font-weight:500}
+.hm-todo{display:flex}
+.hm-todo aside{width:80px}
+.hm-todo aside button{height:41px;width:80px;border-top:1px solid #ebeef5;color:#606266;display:flex;align-items:center;justify-content:space-between;padding-right:12px}
+.hm-todo aside button.active{font-weight:600;color:#303133}
+.hm-todo section{padding:19px 0;flex:1;text-align:center;color:#909399}
+.hm-todo section button{display:block;margin:0 auto 9px;font-size:12px}
+.hm-alarm,.hm-stats{display:flex;gap:10px}
+.hm-alarm aside{width:100px;flex-shrink:0}
+.hm-alarm button,.hm-stats button{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#efc76e;color:white;border-radius:4px;width:100%;height:80px;margin-bottom:4px;font-size:12px}
+.hm-alarm i{font-size:21px;line-height:30px;font-style:normal}
+.hm-alarm strong{order:1}
+.hm-alarm span{order:2}
+.hm-alarm strong,.hm-stats strong{font-size:14px;font-weight:700}
+.hm-alarm button:hover,.hm-stats button:hover{color:white;filter:brightness(1.07)}
+.hm-alarm button:nth-child(2){background:#ff9b9f}
+.hm-alarm button:last-child{background:#47c0bd}
+.hm-plot{width:min(564px,calc(100% - 110px));height:248px}
+.hm-stats{gap:4px}
+.hm-stats button{height:50px;padding:4px;margin:0;gap:3px;background:#588ab2;flex:1;line-height:15px}
+.hm-stats button:first-child{flex:1.8;white-space:nowrap}
+.hm-stats button:nth-child(2){background:#73e5b6}
+.hm-stats button:nth-child(3){background:#ff999b}
+.hm-stats button:nth-child(4){background:#545051;flex:1.2}
+.hm-stats i{display:none}
+.hm-grid table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:12px;color:#303133}
+.hm-scroll{overflow:auto;scrollbar-width:thin}
+.hm-sites .hm-scroll{height:136px}
+.hm-scroll td{height:30px;border:1px solid #e0e0e0}
+.hm-sites td:first-child,.hm-devices tr:first-child{background:#eaedf2}
+.hm-grid tbody tr{cursor:pointer}
+.hm-grid tbody tr:hover{background:#f1f6fc}
+.hm-devices table{width:auto;min-width:100%}
+.hm-devices td{width:97px;min-width:97px}
+.hm-devices tr:first-child td:first-child{background:linear-gradient(16deg,#fff 49%,#ddd 50%,#fff 51%);text-align:left;padding:0 6px;line-height:13px}
+.hm-devices td div{text-align:right}
+.hm-orders td,.hm-orders th{padding:10px;border:1px solid #ebeef5;height:40px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#606266}
+.hm-orders th{background:#f5f7fa}
+.hm-orders td:nth-child(5){color:#409eff}
+.hm-pages{text-align:right;padding-top:12px}
+.hm-pages button{width:30px;height:28px;background:#f4f4f5;margin:0 4px;border-radius:2px}
+.hm-pages button.active{background:#ff6a6c;color:#fff}
+.hm-news ol{padding-left:18px;line-height:21px}
+.hm-news li{margin-bottom:6px}
+.hm-news li button{color:blue}
+@media(max-width:1200px){.hm-grid{grid-template-columns:1fr 1fr}.hm-alarms,.hm-orders-box,.hm-devices{grid-column:span 1}}
+
+.hm-stats{display:grid;grid-template-columns:34.5% 19.3% 19.3% auto}
+.hm-stats button{min-width:0;padding:0;white-space:normal;line-height:1.15;gap:4px}
+.hm-stats button:last-child span{text-align:left}
+.hm-stats button i{display:none}
+.hm-devices table{font:12px/1.15 PingFangSC,"PingFang SC";margin-top:1px}
+.hm-devices td{min-width:97px;padding:0 1px 0 0}
+.hm-devices tr:first-child td{height:29px}
+.hm-devices tr:first-child td:first-child{line-height:10px}
+.hm-devices tr:not(:first-child) td{padding:0 0 2px}
+.hm-devices{height:281px}
+.hm-todo section{line-height:20px;padding:20px 0 0 12px}
+.hm-tabs .active{color:#ff6a6c}
+.hm-tabs button{line-height:40px}
+.hm-todo aside button small{font-size:12px;color:#666}
+.hm-todo aside button:not(.active){border-right:1px solid #ebeef5;border-radius:0 4px 0 0}
+.hm-alarm button{line-height:1.15}
+.hm-alarm i{margin-bottom:2px;font-size:17px}
+.hm-alarm button:nth-child(2) i{font-size:28px}
+.hm-alarm button:first-child i{background:#eeb648;width:30px;border-radius:50%}
+.wb-assistant{position:fixed;bottom:3.5vw;left:-1.31vw;width:4.1667vw;height:4.65vw;z-index:5;transition:left .18s}
+.wb-assistant:hover{left:0}
+.wb-assistant video{width:100%;height:100%;object-fit:contain;pointer-events:none}

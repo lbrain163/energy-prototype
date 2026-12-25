@@ -1,0 +1,44 @@
+name: energy-prototype
+services:
+  app:
+    image: eclipse-temurin:17-jre-jammy
+    pull_policy: never
+    user: "${APP_UID}:${APP_GID}"
+    working_dir: /app
+    command: ["java", "-Xms64m", "-Xmx400m", "-jar", "energy.jar"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 800m
+    cpus: 1.5
+    pids_limit: 180
+    tmpfs:
+      - /tmp:mode=1777,size=128m
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      DB_FILE: /data/demo.sqlite
+      SERVER_TOMCAT_THREADS_MAX: 40
+      SERVER_COMPRESSION_ENABLED: "true"
+      SERVER_COMPRESSION_MIME_TYPES: application/json,application/javascript,text/javascript,text/css,text/html,image/svg+xml
+    volumes:
+      - ${RELEASE}/app:/app:ro
+      - ${ROOT}/data:/data
+      - ${ROOT}/secrets/ontology.properties:/app/.run/ontology.properties:ro
+    networks:
+      edge:
+        aliases: [energy-prototype-app]
+    labels:
+      org.opencontainers.image.revision: ${REVISION}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 5 http://127.0.0.1:8080/api/health | grep -q true"]
+      start_period: 35s
+      interval: 15s
+      timeout: 7s
+      retries: 4
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK}
