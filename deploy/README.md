@@ -5,7 +5,7 @@
 ## 首次准备
 
 1. Linux 主机准备 Git、Bash、Docker Compose v2、flock、curl 及镜像 `node:22-alpine`、`maven:3.9.9-eclipse-temurin-17`、`eclipse-temurin:17-jre-jammy`。用部署用户创建权限 700 的 `/opt/energy-prototype`。目录也可用 ROOT 指定。
-2. 如需启用「对话模式」，在服务器 `$ROOT/secrets/ontology.properties` 中设置 `ontology.base`、`ontology.username`、`ontology.password`，文件权限 600。仅使用演示账号，地址填可信 HTTPS 根地址或同机受控 Docker 服务地址。未配置时工作台和独立本体演示仍可用。对话会将问题交给配置的本体平台。后端仅转发平台状态、设备诊断与知识问答。本地开发可使用同格式的 `.run/ontology.properties`。
+2. 如需启用「对话模式」，在服务器 `$ROOT/secrets/ontology.properties` 中设置 `ontology.base`、`ontology.username`、`ontology.password`，文件权限 600。仅使用演示账号，地址填可信 HTTPS 根地址或同机受控 Docker 服务地址。未配置时工作台和独立本体演示仍可用。对话会将问题交给配置的本体平台。后端仅转发平台状态、设备诊断与知识问答。本地开发可使用同格式的 `.run/ontology.properties`。如使用自签名证书，先通过可信渠道核对，再把对应证书导入本地 `.run/ontology-trust.jks`。启动脚本只为当前 Java 进程使用这个信任库。
 3. 网关准备真实站点的 HTTPS 证书和精确的 server_name。通过 htpasswd 交互生成独立演示密码文件，放在网关的 `/tls/energy.htpasswd`，确保仅网关用户可读。应用内登录、角色选择均为界面演示。所有获准访问的人都能修改和重置共享演示数据。
 4. 参考 [http 配置](nginx-http.conf) 和 [站点路由](nginx-location.conf) 配置 Nginx。需在 http 段设 Docker DNS 解析器 `resolver 127.0.0.11 valid=5s ipv6=off;`，并定义 source 和 writes 限速区。路由只匹配 `/energy/`，保留同站点其他业务。先备份，执行 nginx -t 通过后再平滑加载。
 

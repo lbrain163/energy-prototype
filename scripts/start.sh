@@ -14,7 +14,12 @@ if command -v lsof >/dev/null && lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null;
 fi
 use_jdk8
 mkdir -p .run
-nohup java "-Denergy.instance=$PWD/$pid_file" -jar backend/target/energy.jar > "$log_file" 2>&1 < /dev/null &
+# Only this Java process uses the optional local trust store.
+set --
+if [[ -r .run/ontology-trust.jks ]]; then
+  set -- "-Djavax.net.ssl.trustStore=$PWD/.run/ontology-trust.jks" -Djavax.net.ssl.trustStoreType=JKS
+fi
+nohup java "$@" "-Denergy.instance=$PWD/$pid_file" -jar backend/target/energy.jar > "$log_file" 2>&1 < /dev/null &
 pid=$!
 echo "$pid" > "$pid_file"
 for ((attempt=0; attempt<150; attempt++)); do
