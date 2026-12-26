@@ -1,25 +1,43 @@
 <script setup>
-import {nextTick, onMounted, ref} from 'vue'
+import {computed, nextTick, onMounted, ref} from 'vue'
 import Composer from './Composer.vue'
 import Icon from './Icon.vue'
 import EnergyFlow from './EnergyFlow.vue'
-import {answerQuestion,signalRows} from './energy'
+import {answerQuestion,deviceStatus,signalRows} from './energy'
 import {prompts} from './catalog'
 
-const props = defineProps({session:Object, energy:Object})
+const props = defineProps({session:Object, energy:Object, device:Object})
 const emit = defineEmits(['device','ops'])
 const s = props.session
 const composer = ref(null)
 const log = ref(null)
+const status = computed(() => {
+  const d = props.device
+  return d.online && !props.energy.onboarded.has(d.id) ? '待接入' : deviceStatus(props.energy, d)
+})
+const devicePrompts = computed(() => {
+  const d = props.device
+  if (!d.online || !props.energy.onboarded.has(d.id)) return [
+    d.online ? '接入 ' + d.id : '查看最近一次历史采样',
+    '查看设备基础信息', '有哪些关联告警和工单？'
+  ]
+  const fault = signalRows(props.energy,d.id).find(row => row.abnormal)
+  return [
+    fault ? fault.name + (fault.high ? '超过上限多少？' : '低于下限多少？') : '查看当前信号量',
+    d.history.length >= 3 ? '对比最近三次' + (fault?.name || '功率') + '采样' : '查看最近一次历史采样',
+    '有哪些关联告警和工单？'
+  ]
+})
+defineExpose({focus: () => composer.value?.focus()})
 function bottom() { if (log.value) log.value.scrollTop = log.value.scrollHeight }
 function send(text) {
   const question = text.trim()
   if (!question) return
   if (!s.messages.length) s.name = prompts.find(p=>p.text===question)?.name || question.slice(0,36)
-  const answer = answerQuestion(props.energy,question,s.deviceId,s.agent?.id)
+  const answer = answerQuestion(props.energy,question,s.deviceId,s.agent?.id,!!props.device)
   s.messages.push({question, answer, agent:s.agent?.name, model:s.model.name,
     attachments:s.files.map(f=>f.name), references:s.references})
-  if (answer.deviceId) s.deviceId = answer.deviceId
+  if (!props.device && answer.deviceId) s.deviceId = answer.deviceId
   s.example = false
   s.draft = ''
   s.files = []
@@ -33,7 +51,18 @@ onMounted(bottom)
 </script>
 
 <template>
-  <div class="chat-screen" :class="{home:!s.messages.length}">
+  <div class="chat-screen" :class="{home:!device && !s.messages.length, embedded:device}">
+    <div v-if="device" class="bound-device">
+      <Icon name="devices" :size="17"/><strong>{{ device.name }}</strong>
+      <span :data-state="status">{{ status }}</span>
+    </div>
+    <div v-if="device && !s.messages.length" class="device-welcome">
+      <h3><span><Icon name="bot" :size="18"/></span>能源管家</h3>
+      <p>已关联当前设备，你可以直接提问。</p>
+      <button v-for="prompt in devicePrompts" :key="prompt" @click="composer.fill(prompt)">
+        {{ prompt }}<Icon name="arrowRight" :size="14"/>
+      </button>
+    </div>
     <div v-if="s.messages.length" ref="log" class="log" role="log" aria-label="对话记录">
       <div class="thread">
         <article v-for="({question,agent,attachments,references,model,answer},i) in s.messages" :key="i">
@@ -53,17 +82,17 @@ onMounted(bottom)
               <small v-if="row.range">正常范围 {{ row.range }}</small>
             </span>
           </div>
-          <div class="links">
-            <button v-if="answer.deviceId" @click="emit('device',answer.deviceId)"><Icon name="devices" :size="15"/>设备详情</button>
-            <button v-if="answer.deviceId" @click="emit('ops',answer.deviceId)"><Icon name="ops" :size="15"/>查看运维</button>
+          <div v-if="!device || i === s.messages.length - 1" class="links">
+            <button v-if="!device && answer.deviceId" @click="emit('device',answer.deviceId)"><Icon name="devices" :size="15"/>设备详情</button>
+            <button v-if="!device && answer.deviceId" @click="emit('ops',answer.deviceId)"><Icon name="ops" :size="15"/>查看运维</button>
             <button v-for="cmd in answer.commandNames" :key="cmd" @click="composer.fill('执行 '+answer.deviceId+' 命令 '+cmd)">{{ cmd }}</button>
-            <button v-for="p in answer.followups" :key="p" @click="composer.fill(p)">{{ p }}</button>
+            <button v-for="p in answer.followups" :key="p" @click="composer.fill(p)">{{ device ? p.replace(' '+device.id+' ', '') : p }}</button>
           </div>
         </article>
       </div>
     </div>
     <div class="chat-center">
-      <header v-if="!s.messages.length">
+      <header v-if="!device && !s.messages.length">
         <h1>
           <svg viewBox="0 0 56 54" width="50" height="49" aria-hidden="true">
             <defs>
@@ -79,8 +108,8 @@ onMounted(bottom)
         </h1>
         <p>从设备监测到告警处置，随时解答你的能源业务问题</p>
       </header>
-      <Composer ref="composer" :session="s" :energy="energy" @send="send"/>
-      <template v-if="!s.messages.length">
+      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" @send="send"/>
+      <template v-if="!device && !s.messages.length">
         <div class="suggestions" aria-label="快捷问题">
           <button v-for="p in prompts" :key="p.name"
                   @mousemove="composer.showPreview(p.text)" @mouseleave="composer.showPreview('')"
@@ -90,7 +119,7 @@ onMounted(bottom)
         </div>
         <EnergyFlow/>
       </template>
-      <small v-else class="notice">本地演示 · 回答基于模拟数据，附件仅在本机显示</small>
+      <small v-else class="notice">{{ device ? '本地模拟问答 · 附件仅在本机显示' : '本地演示 · 回答基于模拟数据，附件仅在本机显示' }}</small>
     </div>
   </div>
 </template>
@@ -157,4 +186,33 @@ h3 small,.notice {font-size:12px; color:var(--muted); font-weight:400}
 @container(max-width:475px) {
   .home .chat-center {padding:47px 0 16px}
 }
+.embedded { --ink:#18243e; font-size:13px; background:linear-gradient(#fafbff,#f5f7fd); color:#18243e }
+.bound-device { margin:14px; padding:10px 11px; background:white; display:flex; align-items:center; gap:7px; border:1px solid var(--line); border-radius:10px }
+.bound-device svg { color:var(--accent) }
+.bound-device strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600 }
+.bound-device span { flex:none; margin-left:auto; color:var(--muted); font-size:11px }
+.bound-device span::before { display:inline-block; content:''; width:6px; height:6px; background:currentColor; border-radius:50%; margin-right:5px }
+.bound-device [data-state="异常"] { color:var(--danger) }
+.bound-device [data-state="在线"] { color:#108361 }
+.device-welcome { flex:1; min-height:0; padding:8px 16px 15px; overflow:auto }
+.device-welcome p { margin:9px 0 19px; color:#55637f; line-height:1.65 }
+.device-welcome button { display:flex; align-items:center; justify-content:space-between; width:100%; gap:8px; padding:11px 12px; margin-top:9px; border:1px solid var(--line); border-radius:10px; background:white; color:#31415e; text-align:left }
+.device-welcome button svg { color:var(--accent) }
+.device-welcome button:hover { border-color:#b2bbfb; color:var(--accent) }
+.embedded .log { padding:3px 0 0; font-size:13px; line-height:1.75; scrollbar-width:thin }
+.embedded article { margin-bottom:18px }
+.embedded .thread { width:calc(100% - 30px); padding-top:0 }
+.embedded h3 { font-size:13px; gap:6px; flex-wrap:wrap; margin:14px 0 8px }
+.embedded .device-welcome h3 { margin-top:0; font-size:15px }
+.embedded h3 small { font-size:11px }
+.embedded h3 span { width:25px; height:25px; border-radius:8px }
+.embedded .question { max-width:95%; background:#e7eaff; padding:8px 12px; border-radius:12px 12px 2px 12px }
+.embedded .reply { background:white; padding:10px 12px; border:1px solid var(--line); border-radius:3px 12px 12px }
+.embedded .metrics,.embedded .links { margin:9px 0; gap:5px }
+.embedded .metrics span { flex:auto; background:white; font-size:12px; padding:7px 9px }
+.embedded .metrics .fault { background:#fff5f5 }
+.embedded .metrics b { font-size:15px }
+.embedded .links button { font-size:12px; padding:4px 8px; gap:4px }
+.embedded.chat-screen .chat-center { width:100%; padding:7px 13px 0; flex:none; max-height:52% }
+.embedded .notice { font-size:11px; margin:8px 0 10px }
 </style>

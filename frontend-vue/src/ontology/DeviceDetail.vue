@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import Icon from './Icon.vue'
 import DeviceVisual from './DeviceVisual.vue'
 import SignalMonitor from './SignalMonitor.vue'
@@ -8,8 +8,8 @@ import {
   deviceStatus, basicInfo, signalRows, answerQuestion
 } from './energy.js'
 
-const props = defineProps({ energy: Object, deviceId: String })
-const emit = defineEmits(['chat', 'ops'])
+const props = defineProps({ energy: Object, deviceId: String, session: Object })
+const emit = defineEmits(['ops'])
 const device = computed(() => DEVICES.find(d => d.id === props.deviceId) || DEVICES[0])
 const site = computed(() => SITES.find(s => s.id === device.value.siteId))
 const project = computed(() => PROJECTS.find(p => p.id === site.value.projectId))
@@ -22,8 +22,8 @@ const info = computed(() => basicInfo(props.energy, device.value))
 const events = computed(() => ALARMS.filter(a => a.deviceCode === device.value.id))
 const commands = computed(() => DEVICE_COMMANDS[device.value.type] || [])
 const tab = ref('信号量'), query = ref(''), note = ref('')
-const showMonitor = ref(true)
-const monitoring = computed(() => tab.value === '信号量' && connected.value && showMonitor.value)
+const sidebar = ref(null)
+const panel = ref(connected.value ? 'monitor' : '')
 const tabs = computed(() => [
   ['信号量', signals.value.length], ['基础信息'], ['命令', commands.value.length],
   ['事件', events.value.length], ['驱动日志']
@@ -38,7 +38,9 @@ const updated = computed(() => new Date(props.energy.monitoring[device.value.id]
   .toLocaleTimeString('zh-CN', { hour12:false }))
 
 function chat(draft) {
-  emit('chat', device.value.id, draft)
+  if (draft) props.session.draft = draft
+  panel.value = 'chat'
+  nextTick(() => sidebar.value.focusChat())
 }
 function run(command) {
   const id = device.value.id
@@ -64,7 +66,7 @@ function exportSample() {
 </script>
 
 <template>
-  <div class="device-detail" :class="{ monitoring }">
+  <div class="device-detail" :class="{ monitoring:panel }">
     <div class="path">
       <Icon name="folder" :size="15"/>{{ project.name }}<Icon name="chevronRight" :size="13"/>
       {{ site.name }}<Icon name="chevronRight" :size="13"/>{{ device.id }}
@@ -80,7 +82,7 @@ function exportSample() {
           </div>
           <div class="actions">
             <button class="btn" @click="emit('ops', device.id)"><Icon name="ops" :size="15"/>查看运维</button>
-            <button class="btn primary" @click="chat()"><Icon name="chat" :size="15"/>去会话询问</button>
+            <button class="btn primary" @click="chat()"><Icon name="chat" :size="15"/>会话询问</button>
           </div>
         </header>
         <div class="meta">
@@ -111,15 +113,16 @@ function exportSample() {
       </button>
     </nav>
 
-    <template v-if="tab === '信号量'">
-      <div class="tools">
-        <label class="search"><Icon name="search" :size="16"/><input v-model="query" type="search" placeholder="搜索信号量名称、编码或类型" aria-label="搜索信号量名称、编码或类型"></label>
-        <div v-if="connected" class="actions">
-          <span class="sync"><Icon name="activity" :size="16"/>模拟数据 · 每 2 秒刷新</span>
-          <button v-if="!showMonitor" class="btn view-trend" @click="showMonitor = true"><Icon name="chart" :size="16"/>打开信号监测</button>
-        </div>
+    <div v-if="tab === '信号量'" class="tools">
+      <label class="search"><Icon name="search" :size="16"/><input v-model="query" type="search" placeholder="搜索信号量名称、编码或类型" aria-label="搜索信号量名称、编码或类型"></label>
+      <div v-if="connected" class="actions">
+        <span class="sync"><Icon name="activity" :size="16"/>模拟数据 · 每 2 秒刷新</span>
+        <button v-if="!panel" class="btn view-trend" @click="panel = 'monitor'"><Icon name="chart" :size="16"/>打开信号监测</button>
       </div>
-      <SignalMonitor v-if="monitoring" :device="device" :energy="energy" :signals="signals" @close="showMonitor = false"/>
+    </div>
+    <SignalMonitor ref="sidebar" v-show="panel" :active="panel" :session="session" :connected="connected"
+                   :device="device" :energy="energy" :signals="signals" @select="panel=$event" @close="panel=''"/>
+    <template v-if="tab === '信号量'">
       <div class="signal-table">
         <table aria-label="设备信号量">
           <thead><tr><th>信号量名称</th><th>信号类型</th><th>当前值</th><th>单位</th><th>正常范围</th><th>通信质量</th><th>更新时间</th><th>操作</th></tr></thead>

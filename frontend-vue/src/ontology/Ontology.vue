@@ -7,7 +7,7 @@ import DevicePanel from './DevicePanel.vue'
 import DeviceDetail from './DeviceDetail.vue'
 import OpsPanel from './OpsPanel.vue'
 import OpsDetail from './OpsDetail.vue'
-import {answerQuestion, createEnergy, tick} from './energy'
+import {answerQuestion, createEnergy, DEVICES, tick} from './energy'
 import {models} from './catalog'
 
 const energy = createEnergy()
@@ -27,9 +27,9 @@ const searching = ref(false)
 const sessionSearch = ref(null)
 let sequence = 0
 
-function newSession(example) {
+function newSession(example, deviceId = '') {
   const session = {
-    id: ++sequence, name:'新会话', draft:'', model:models[0], agent:null, deviceId:'',
+    id: deviceId || ++sequence, name:'新会话', draft:'', model:models[0], agent:null, deviceId,
     files:[], references:[], messages:[], example:!!example
   }
   if (example) {
@@ -47,6 +47,8 @@ const sessions = ref([
   newSession({name:'苏州光储站分时电价', text:'查看 P0088 关联的分时电价方案'}),
   newSession({name:'光伏逆变器采样质量', text:'检查 PV-0088 的采样质量'})
 ])
+// 设备页签的草稿、消息和附件按设备隔离，切换设备或页面后仍可继续。
+const deviceSessions = ref(Object.fromEntries(DEVICES.map(({id}) => [id, newSession(null, id)])))
 const active = ref(sessions.value[0])
 const groups = computed(() => {
   const term = sessionQuery.value.trim().toLowerCase()
@@ -152,7 +154,7 @@ onBeforeUnmount(() => {
             @device="selectDevice" @ops="selectOps('events',$event)"/>
       <div v-else :key="page.id" class="ai-details" :class="{ 'device-view':page.id === 'devices' }">
         <DeviceDetail v-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
-                      @chat="askDevice" @ops="selectOps('events',$event)"/>
+                      :session="deviceSessions[device]" @ops="selectOps('events',$event)"/>
         <OpsDetail v-else :energy="energy" :section="section" v-model:query="opsQuery" @select="selectOps"
                    @device="selectDevice" @chat="askDevice"/>
       </div>

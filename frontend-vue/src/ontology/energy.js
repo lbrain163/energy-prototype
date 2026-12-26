@@ -98,7 +98,7 @@ const hints = {
   knowledge: '查看 P0088 的设备和业务关系'
 }
 
-export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
+export function answerQuestion(energy, text, boundDeviceId = '', agentId = '', fixedDevice = false) {
   text = text.trim().replace('刷新点位', '刷新信号量')
   if (!text) return { text: '请先输入问题。' }
   const upper = text.toUpperCase()
@@ -107,7 +107,12 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
   const order = WORK_ORDERS.find(mentioned)
   const alarm = ALARMS.find(item => mentioned(item) || item.id === order?.alarmId)
   const explicit = DEVICES.find(mentioned) || byId(DEVICES, alarm?.deviceCode)
-  const device = explicit || byId(DEVICES, boundDeviceId)
+  // 设备侧栏固定关联当前设备，避免对其他设备误执行模拟命令。
+  const bound = byId(DEVICES, boundDeviceId)
+  if (fixedDevice && bound && explicit && explicit.id !== bound.id) {
+    return { text: '此会话关联 ' + bound.name + '，请在设备目录切换到 ' + explicit.name + ' 后再询问。' }
+  }
+  const device = explicit || bound
   const id = device?.id
   const reply = (text, options) => ({
     text, deviceId: id,
@@ -118,18 +123,19 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
   // 站点和全局汇总不应被上一次对话绑定的设备限制。
   if (/关系|图谱|电价/.test(text) || (site && !explicit && /设备/.test(text))) {
     const target = site || byId(SITES, device?.siteId || 'P0088')
-    return { text: relations(target), followups: DEVICES.filter(d => d.siteId === target.id).slice(0, 3).map(d => `查询 ${d.id}`) }
+    return { text: relations(target), followups: DEVICES.filter(d => d.siteId === target.id && (!fixedDevice || d.id === id)).slice(0, 3).map(d => `查询 ${d.id}`) }
   }
   if (/待处理|汇总|全部/.test(text) && /告警|工单|事件/.test(text)) {
     const pending = text.includes('待处理')
+    const scope = fixedDevice ? device : explicit
     const list = ALARMS.filter(item => (!pending || energy.alarmStatus[item.id] === '待处理')
-      && (!explicit || explicit.id === item.deviceCode) && (!site || byId(DEVICES, item.deviceCode).siteId === site.id))
+      && (!scope || scope.id === item.deviceCode) && (!site || byId(DEVICES, item.deviceCode).siteId === site.id))
     return {
       text: [`当前共 ${list.length} 条${pending ? '待处理' : ''}告警。`, ...list.map(item => alarmLine(energy, item))].join('\n'),
       followups: list.map(item => `排查 ${item.deviceCode} 的告警原因`)
     }
   }
-  if (/接入引导|开始接入|接入设备/.test(text) && !explicit) {
+  if (!fixedDevice && /接入引导|开始接入|接入设备/.test(text) && !explicit) {
     return { text: '请填写设备编号、连接信息或粘贴铭牌、技术文档。', onboard: true }
   }
   if (/处置规范|巡检周期|SOP/i.test(text)) return { text: SAMPLE_SOP }
