@@ -20,7 +20,7 @@ const results = computed(() => {
     props.sessions.map(s => ({ icon:'chat', type:'会话', title:s.name, session:s, more:s.messages.map(m => m.question).join(' ') })),
     DEVICES.map(d => ({ icon:'devices', type:'设备', title:d.name, id:d.id, more:SITES.find(s => s.id === d.siteId)?.name })),
     ALARMS.map(a => ({ icon:'bell', type:'告警', title:a.name, id:a.id, section:'events', more:[a.deviceCode, a.variable, props.energy.alarmStatus[a.id]].join(' ') })),
-    WORK_ORDERS.map(o => ({ icon:'orders', type:'工单', title:o.name, id:o.id, section:'orders', more:[o.assignee, o.alarmId, o.status].join(' ') }))
+    WORK_ORDERS.map(o => ({ icon:'orders', type:'工单', title:o.name, id:o.id, section:'orders', more:[o.assignee, o.alarmId, props.energy.orderStatus[o.id]].join(' ') }))
   ]
   if (!term) return groups.flatMap(group => group.slice(0, 2))
   const rank = item => item.id?.toLowerCase() === term ? 0 : item.title.toLowerCase().includes(term) ? 1 : 2

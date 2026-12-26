@@ -1,208 +1,253 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import Icon from './Icon.vue'
-import { ALARMS, WORK_ORDERS, DEVICES, SITES, metricLabel, metricUnit, alarmReading } from './energy.js'
+import Chat from './Chat.vue'
+import OpsRecord from './OpsRecord.vue'
+import OpsTasks from './OpsTasks.vue'
+import OpsInsights from './OpsInsights.vue'
+import { ALARMS, WORK_ORDERS, DEVICES, SITES, tick } from './energy.js'
 
-const props = defineProps({ energy: Object, section: String, query: String })
-const emit = defineEmits(['select', 'update:query', 'chat', 'device'])
-const names = { events: '告警事件', orders: '运维工单', rules: '告警规则', links: '联动动作' }
-const filters = { events: ['全部', '待处理', '已确认', '已恢复'], orders: ['全部', ...new Set(WORK_ORDERS.map(o => o.status))] }
+const props = defineProps({ energy: Object, selection: Object, getSession: Function })
+const section = computed(() => props.selection.section)
+const query = computed(() => props.selection.query)
+const emit = defineEmits(['select', 'update:query', 'device'])
+const titles = { reports:'数据报表', logs:'日志中心' }
+const tabs = { events:'事件中心', orders:'运维工单', rules:'告警规则', links:'联动动作', tasks:'定时任务' }
+const filters = { events:['全部','待处理','已确认','已恢复'], orders:['全部','待处理','处理中','已完成'] }
+const levels = [...new Set(ALARMS.map(a => a.severity))]
 const status = ref('全部')
+const level = ref('')
 const expanded = ref('')
+const drawer = shallowRef(null)
+const chat = ref(null)
+const main = ref(null)
+const counts = computed(() => ({
+  events:ALARMS.length, orders:WORK_ORDERS.length, rules:Object.keys(props.energy.rules).length,
+  links:Object.keys(props.energy.links).length, tasks:props.energy.tasks.length
+}))
+const cards = computed(() => {
+  const states = Object.values(props.energy.alarmStatus)
+  const pending = states.filter(s => s === '待处理').length
+  return [
+    ['events','告警总数','bell','#e44556', counts.value.events, '已恢复 ' + states.filter(s => s === '已恢复').length + ' 条'],
+    ['pending','待处理','clock','#e48a17', pending, pending ? '等待确认' : '暂无待确认告警'],
+    ['rules','告警规则','rules','#8159ec', counts.value.rules, '设备越限规则'],
+    ['links','联动动作','bolt','#0aa77f', counts.value.links, '告警关联工单'],
+    ['tasks','定时任务','orders','#447ce8', counts.value.tasks, '已启用 ' + props.energy.tasks.filter(t => t.enabled).length + ' 个']
+  ]
+})
 const byId = (list, id) => list.find(item => item.id === id)
 const rows = computed(() => {
-  const { section, energy } = props
-  function row(deviceId, alarm, order) {
+  const { section } = props.selection
+  const { energy } = props
+  function row(deviceId, alarm, order = WORK_ORDERS.find(o => o.alarmId === alarm?.id)) {
     const device = byId(DEVICES, deviceId)
     const site = byId(SITES, device.siteId)
     const rule = energy.rules[deviceId]
-    const title = { events: alarm?.name, orders: order?.name, rules: rule, links: order?.name ?? energy.links[deviceId] }
-    const state = section === 'events' ? energy.alarmStatus[alarm.id] ?? alarm.status : order?.status
-    const text = [deviceId, device.name, site?.name, alarm?.id, alarm?.name, alarm?.variable,
-      alarm?.severity, order?.id, order?.name, order?.assignee, state, title[section]].join(' ').toLowerCase()
-    const signal = alarm && alarmReading(energy, alarm)
-    return { device, site, alarm, order, rule, state, text, signal, title: title[section] }
+    const title = { events:alarm?.name, orders:order?.name, rules:rule, links:order?.name }[section]
+    const state = section === 'events' ? energy.alarmStatus[alarm.id] : order && energy.orderStatus[order.id]
+    const text = [deviceId, device.name, site.name, alarm?.id, alarm?.name, alarm?.variable,
+      alarm?.severity, order?.id, order?.name, order?.assignee, state, title].join(' ').toLowerCase()
+    return { device, site, alarm, order, rule, state, text, title, key:alarm?.id || deviceId }
   }
-  if (section === 'events') return ALARMS.map(a => row(a.deviceCode, a, WORK_ORDERS.find(o => o.alarmId === a.id)))
+  if (section === 'events') return ALARMS.map(a => row(a.deviceCode, a))
   if (section === 'orders') return WORK_ORDERS.map(o => {
-    const alarm = byId(ALARMS, o.alarmId)
+    const alarm = byId(ALARMS,o.alarmId)
     return row(alarm.deviceCode, alarm, o)
   })
   if (section === 'rules') return Object.keys(energy.rules).map(id => row(id, ALARMS.find(a => a.deviceCode === id)))
-  return Object.entries(energy.links).map(([id, orderId]) => {
-    const order = byId(WORK_ORDERS, orderId)
-    return row(id, byId(ALARMS, order?.alarmId), order)
+  if (section === 'links') return Object.entries(energy.links).map(([id, orderId]) => {
+    const order = byId(WORK_ORDERS,orderId)
+    return row(id, byId(ALARMS,order.alarmId), order)
   })
+  return []
 })
-const matches = computed(() => rows.value.filter(row => row.text.includes(props.query.trim().toLowerCase())))
+const matches = computed(() => rows.value.filter(row => row.text.includes(query.value.trim().toLowerCase())
+  && (!level.value || row.alarm?.severity === level.value)))
 const filtered = computed(() => matches.value.filter(row => status.value === '全部' || row.state === status.value))
 const count = key => matches.value.filter(row => key === '全部' || row.state === key).length
-watch(() => props.section, () => { status.value = '全部'; expanded.value = '' })
-watch(() => props.query, q => { if (byId(ALARMS, q) || byId(WORK_ORDERS, q)) status.value = '全部' })
-
-function related(section, id) {
-  emit('select', section)
-  emit('update:query', id)
+function reset() {
+  status.value = '全部'
+  level.value = ''
+  expanded.value = ''
+  drawer.value = null
 }
-function confirmAlarm(alarm) {
-  props.energy.alarmStatus[alarm.id] = '已确认'
-  props.energy.logs.unshift('已确认告警 ' + alarm.id + ' · ' + alarm.name)
+// 从侧栏、搜索或通知重新定位时，即使目标页签没变，也需要移除旧筛选。
+watch(() => props.selection, () => {
+  reset()
+  main.value.scrollTop = 0
+})
+async function jump(key, query = '') {
+  emit('select', key === 'pending' ? 'events' : key, query)
+  await nextTick()
+  if (key === 'pending') status.value = '待处理'
 }
-function toggle(key) {
-  expanded.value = expanded.value === key ? '' : key
+function ask(row, command) {
+  const { device, alarm, order, key } = row
+  const question = alarm ? '请排查 ' + device.id + ' 的告警 ' + alarm.id
+    + (order ? '，结合工单 ' + order.id : '') + '，给出处置建议。' : '查看 ' + device.id + ' 告警规则'
+  const session = props.getSession(key, device.id, question)
+  if (command) session.draft = command
+  drawer.value = { device, alarm, order, key, session }
+  nextTick(() => chat.value?.focus())
 }
-function trend(history) {
-  return Object.keys(history[0] || {}).filter(key => key !== 'time').map(key => {
-    const values = history.map(h => h[key])
-    const min = Math.min(...values), range = Math.max(...values) - min
-    const points = values.map((v, i) => [4 + i * 80 / Math.max(1, values.length - 1), range ? 20 - (v - min) / range * 16 : 12])
-    return { key, values, points }
-  })
+const refreshed = ref('')
+function refresh() {
+  tick(props.energy)
+  refreshed.value = new Date().toLocaleTimeString('zh-CN',{hour12:false})
 }
 </script>
 
 <template>
   <section class="ops-detail">
-    <div class="toolbar">
-      <h2>{{ names[section] }}<small aria-live="polite">{{ filtered.length }} 条</small></h2>
-      <label class="search">
-        <Icon name="search" :size="16" />
-        <input :value="query" :placeholder="section === 'orders' ? '搜索工单、设备或负责人' : '搜索名称、设备或编号'"
-          aria-label="搜索运维记录" @input="emit('update:query', $event.target.value)" @keydown.esc="emit('update:query', '')">
-        <button v-if="query" aria-label="清空搜索" @click="emit('update:query', '')"><Icon name="close" :size="15" /></button>
-      </label>
-    </div>
-    <div v-if="filters[section]" class="filters" role="group" aria-label="按状态筛选">
-      <button v-for="key in filters[section]" :key="key" :aria-pressed="status === key" @click="status = key">
-        {{ key }}<small>{{ count(key) }}</small>
-      </button>
-    </div>
-
-    <article v-for="{ device, site, alarm, order, rule, state, title, signal } in filtered" :key="order?.id || alarm?.id || device.id">
-      <div class="heading">
-        <h3>{{ title }}</h3>
-        <span v-if="section === 'events'" class="severity" :class="{ severe: alarm.severity === '严重' }">{{ alarm.severity }}</span>
-        <span v-if="state" class="status" :data-state="state">{{ state }}</span>
-        <time v-if="section === 'events'">{{ alarm.occurTime }}</time>
-      </div>
-      <div class="facts">
-        <span><Icon name="site" :size="15" />{{ site.name }}</span>
-        <button @click="emit('device', device.id)"><Icon name="devices" :size="15" />{{ device.name }}</button>
-        <template v-if="section === 'events'">
-          <span>{{ alarm.alarmType }} · 触发时{{ alarm.variable }} <b>{{ alarm.value }}</b></span>
-        </template>
-        <template v-else-if="order">
-          <span>负责人 <b>{{ order.assignee }}</b></span>
-          <span>优先级 <b>{{ order.priority }}</b></span>
-        </template>
-      </div>
-      <div v-if="signal?.abnormal" class="live">
-        <strong><Icon name="warning" :size="16"/> 当前{{ signal.name }} {{ signal.display }}</strong>
-        <span>正常范围 {{ signal.range }}</span>
-        <span>{{ signal.deviation }}</span>
-        <small>模拟数据</small>
-      </div>
-      <div v-if="alarm" class="relations">
-        <span v-if="section === 'events'">{{ alarm.id }}</span>
-        <button v-else @click="related('events', alarm.id)">{{ alarm.id }} · {{ alarm.name }}</button>
-        <template v-if="order">
-          <Icon name="arrowRight" :size="14" />
-          <span v-if="section === 'orders'">{{ order.id }}</span>
-          <button v-else @click="related('orders', order.id)">{{ order.id }}<template v-if="section === 'events'"> · {{ order.name }}</template></button>
-        </template>
-      </div>
-      <template v-if="section === 'events'">
-        <div v-if="expanded === 'rule-' + alarm.id" class="expand">
-          {{ rule || '该设备尚未配置告警规则' }}
-          <button v-if="rule" @click="related('rules', device.id)">查看规则详情</button>
-          <button v-else @click="emit('chat', device.id, '启用 ' + device.id + ' 告警规则')">去会话配置</button>
+    <div class="ops-main" ref="main">
+      <header class="ops-head">
+        <h2>{{ titles[section] || '告警与任务' }}</h2>
+        <span aria-live="polite">模拟数据{{ refreshed ? ' · ' + refreshed + ' 已刷新' : '' }}</span>
+        <button @click="refresh"><Icon name="refresh" :size="15"/>刷新</button>
+      </header>
+      <OpsInsights v-if="titles[section]" :key="section" :section="section" :energy="energy"
+        @device="emit('device',$event)" @select="jump"/>
+      <template v-else>
+        <div class="ops-kpis">
+          <button v-for="[key,label,icon,color,n,note] in cards" :key="key"
+            :style="{'--tone':color}" @click="jump(key)">
+            <span><Icon :name="icon" :size="21"/></span>
+            <div><b>{{ n }}</b><strong>{{ label }}</strong><small>{{ note }}</small></div>
+          </button>
         </div>
-        <div v-if="expanded === 'trend-' + alarm.id" class="expand">
-          <table v-if="device.history?.length">
-            <thead><tr><th>信号量名称</th><th>单位</th><th>趋势</th><th v-for="h in device.history" :key="h.time">{{ h.time }}</th></tr></thead>
-            <tbody><tr v-for="{ key, values, points } in trend(device.history)" :key="key">
-              <th>{{ metricLabel(key) }}</th>
-              <td>{{ metricUnit(key) }}</td>
-              <td><svg width="88" height="24" viewBox="0 0 88 24" aria-hidden="true">
-                <polyline :points="points.join(' ')" fill="none" stroke="currentColor" stroke-width="1.8" />
-                <circle v-for="([x, y], i) in points" :key="i" :cx="x" :cy="y" r="2.6" fill="currentColor" />
-              </svg></td>
-              <td v-for="(value, i) in values" :key="i">{{ value }}</td>
-            </tr></tbody>
-          </table>
-          <span v-else>暂无信号量历史数据</span>
+        <div class="ops-list">
+          <nav class="ops-tabs" aria-label="告警与任务">
+            <button v-for="(label,key) in tabs" :key="key" :aria-current="section === key ? 'page' : undefined" @click="jump(key)">
+              {{ label }}<small>{{ counts[key] }}</small>
+            </button>
+          </nav>
+          <div v-if="section === 'tasks'" class="task-body"><OpsTasks :energy="energy"/></div>
+          <template v-else>
+            <div class="tools">
+              <div v-if="filters[section]" class="filters" role="group" aria-label="按状态筛选">
+                <button v-for="key in filters[section]" :key="key" :aria-pressed="status === key" @click="status = key">
+                  {{ key }}<small>{{ count(key) }}</small>
+                </button>
+              </div>
+              <strong v-else>{{ tabs[section] }}</strong>
+              <div class="find">
+                <select v-if="section === 'events'" v-model="level" aria-label="告警级别">
+                  <option value="">全部级别</option>
+                  <option v-for="key in levels" :key="key">{{ key }}</option>
+                </select>
+                <label class="search">
+                  <Icon name="search" :size="16" />
+                  <input :value="query" :placeholder="section === 'orders' ? '搜索工单、设备或负责人' : '搜索站点、设备或编号'"
+                    aria-label="搜索运维记录" @input="emit('update:query', $event.target.value)" @keydown.esc="emit('update:query', '')">
+                  <button v-if="query" aria-label="清空搜索" @click="emit('update:query', '')"><Icon name="close" :size="15"/></button>
+                </label>
+              </div>
+            </div>
+            <OpsRecord v-for="row in filtered" :key="section + row.key" :row="row" :section="section"
+              :energy="energy" :selected="drawer?.key === row.key" v-model:expanded="expanded"
+              @ask="ask(row, $event)" @select="jump" @device="emit('device',row.device.id)" />
+            <div v-if="!filtered.length" class="empty">
+              <Icon name="search" :size="22" />{{ rows.length ? '没有符合条件的记录' : '暂无' + tabs[section] }}
+              <button v-if="query || status !== '全部' || level" @click="jump(section)">清除筛选</button>
+            </div>
+          </template>
         </div>
       </template>
-      <div class="actions">
-        <template v-if="section === 'events'">
-          <button v-if="state === '待处理'" class="primary" @click="confirmAlarm(alarm)"><Icon name="check" :size="15" />确认告警</button>
-          <button :aria-expanded="expanded === 'rule-' + alarm.id" @click="toggle('rule-' + alarm.id)">查看规则</button>
-          <button :aria-expanded="expanded === 'trend-' + alarm.id" @click="toggle('trend-' + alarm.id)"><Icon name="chart" :size="15" />查看趋势</button>
-        </template>
-        <button v-if="section === 'orders' && !energy.links[device.id]" @click="emit('chat', device.id, '联动 ' + device.id + ' 工单 ' + order.id)">配置联动</button>
-        <button @click="emit('device', device.id)">去设备监控<Icon name="arrowRight" :size="14" /></button>
-        <button class="chat" @click="emit('chat', device.id, '故障排查 ' + device.id + (alarm ? ' ' + alarm.id : '') + (order ? ' ' + order.id : ''))">
-          <Icon name="chat" :size="15" />去会话处置
-        </button>
-      </div>
-    </article>
-    <div v-if="!filtered.length" class="empty">
-      <Icon name="search" :size="22" />{{ rows.length ? '没有符合条件的记录' : '暂无' + names[section] }}
-      <button v-if="query || status !== '全部'" @click="status = '全部'; emit('update:query', '')">清除筛选</button>
     </div>
+    <template v-if="drawer">
+      <div class="shade" @click="drawer=null"></div>
+      <aside class="ops-chat" aria-label="会话处置" @keydown.esc="drawer=null">
+        <div class="drawer-title">
+          <strong><Icon name="chat" :size="19"/>会话处置</strong>
+          <button aria-label="关闭会话处置" @click="drawer=null"><Icon name="close" :size="20"/></button>
+          <p v-if="drawer.alarm">{{ drawer.alarm.name }} · {{ drawer.key }}{{ drawer.order ? ' · '+drawer.order.id : '' }}</p>
+        </div>
+        <Chat ref="chat" :key="drawer.key" :session="drawer.session" :energy="energy"
+          :device="drawer.device" :alarm="drawer.alarm" />
+      </aside>
+    </template>
   </section>
 </template>
 
 <style scoped>
-.ops-detail { padding:clamp(18px,3vw,40px); color:#18243e; font-size:14px; --ink:var(--accent,#5455e7); --soft:var(--muted,#758198); --edge:var(--line,#e6eaf2) }
-.ops-detail button, .toolbar, .filters, .heading, .facts, .relations, .actions, .search, .facts span, .status { display:flex; align-items:center; gap:6px }
-.ops-detail button { cursor:pointer; font-size:13px; text-align:left }
-.ops-detail button:hover, .ops-detail button[aria-expanded="true"] { color:var(--ink) }
-.toolbar, .filters, .heading, .facts, .relations, .actions { flex-wrap:wrap }
-.toolbar { justify-content:space-between; gap:14px; margin-bottom:20px }
-.toolbar h2, .heading h3 { font-size:24px; font-weight:600; margin:0; line-height:1.4 }
-.toolbar small { color:var(--soft); font-size:13px; font-weight:400; margin-left:12px; vertical-align:middle }
-.search { width:min(100%,250px); height:36px; border:1px solid var(--edge); border-radius:8px; padding:0 10px; background:white; color:var(--soft) }
-.search:focus-within { border-color:var(--ink) }
-.search input { flex:1; width:0; color:#18243e; outline:none; font-size:13px }
-.search input::placeholder { color:var(--soft) }
-.filters { gap:4px; margin-bottom:16px }
-.filters button { color:#657189; border-radius:7px; padding:7px 11px }
-.filters small { font-size:12px; opacity:.8 }
-.filters button:hover, .filters [aria-pressed="true"] { background:#eeefff; color:var(--ink); font-weight:600 }
-.ops-detail article { background:white; border:1px solid var(--edge); border-radius:12px; padding:18px 20px; margin-bottom:12px; overflow-wrap:anywhere }
-.heading { gap:9px }
-.heading h3 { font-size:16px }
-.heading time { margin-left:auto; font-size:12px; color:var(--soft); font-variant-numeric:tabular-nums }
-.severity, .status { font-size:12px; border-radius:5px; padding:3px 7px; font-weight:500 }
-.severity { background:#fff5e9; color:#ae620d }
-.severe { background:#fff0ef; color:#c6443a }
-.status { background:#f0f5ff; color:#415db9 }
-.status[data-state="待处理"] { color:#c6443a; background:#fff0ef }
-.status[data-state="已恢复"] { color:#14816c; background:#e8f9f3 }
-.facts, .relations { font-size:13px; color:#66738a; gap:8px 22px; margin-top:12px }
-.facts b { color:#263652; font-weight:500 }
-.live { display:flex; flex-wrap:wrap; align-items:center; gap:4px 18px; background:#fff5f5; color:var(--danger); margin-top:12px; padding:8px 12px; border-radius:7px; font-size:13px; font-variant-numeric:tabular-nums }
-.live small { margin-left:auto; color:#83535c }
-.relations { gap:8px; color:var(--soft) }
-.relations button, .expand button, .actions .chat, .empty button { color:var(--ink) }
-.relations button:hover, .expand button:hover, .empty button:hover { text-decoration:underline }
-.actions { border-top:1px solid var(--edge); padding-top:12px; gap:8px; margin-top:16px }
-.actions button { padding:6px 10px; border:1px solid var(--edge); border-radius:7px; color:#46536c }
-.actions .chat { margin-left:auto; border-color:transparent; background:#f1f2ff }
-.actions button:hover, .actions button[aria-expanded="true"] { background:#eeefff; border-color:#d9dafa }
-.actions button.primary { background:var(--ink); color:white; border-color:var(--ink) }
-.actions button.primary:hover { filter:brightness(.93) }
-.expand { background:#f7f9fd; border-radius:8px; margin-top:14px; padding:12px; font-size:13px; overflow:auto; color:#46536c }
-.expand button { margin-top:8px }
-.expand table { width:100%; white-space:nowrap; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums }
-.expand th, .expand td { padding:4px 10px; font-weight:500 }
-.expand thead { color:var(--soft); font-size:12px }
-.expand svg { color:var(--ink); display:block }
-.empty { display:grid; justify-items:center; gap:12px; padding:60px 0; color:var(--soft) }
-@media(max-width:800px) {
-  .ops-detail article { padding:14px }
-  .heading time { width:100%; margin-left:0 }
-  .actions .chat { margin-left:0 }
+.ops-detail { height:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:minmax(0,1fr); position:relative; container:ops-screen / inline-size; font-size:14px; color:var(--ink) }
+.ops-main { min-width:0; overflow:auto; padding:20px clamp(14px,2vw,32px) 34px; container:ops-main / inline-size; --edge:20px }
+.ops-head,.ops-head button,.ops-head span,.tools,.find,.filters,.search,.search button,.ops-tabs,.drawer-title,.drawer-title strong,.drawer-title button { display:flex; align-items:center }
+.ops-head { gap:15px; margin-bottom:17px }
+.ops-head h2 { font-size:21px; margin:0 auto 0 0 }
+.ops-head span { gap:6px; font-size:12px; color:#71809b }
+.ops-head span::before { content:''; width:6px; height:6px; background:#14ae87; border-radius:50% }
+.ops-head button,.find select,.search { background:white; border:1px solid #dfe4ef; border-radius:8px; gap:7px; height:34px; padding:0 11px; color:#485a79; font-size:13px }
+.ops-head button:hover,.find select:hover,.search:focus-within { color:var(--accent); border-color:#aeb6fa }
+.ops-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin-bottom:18px }
+.ops-kpis button { display:flex; align-items:center; justify-content:center; gap:14px; text-align:left; position:relative; padding:14px 7px 13px; background:linear-gradient(115deg,color-mix(in srgb,var(--tone) 5%,white),#fff 80%); border-radius:12px; border:1px solid var(--line); overflow:hidden; transition:box-shadow .15s,border-color .15s }
+.ops-kpis button::before { content:''; position:absolute; inset:0 0 auto; height:3px; background:var(--tone) }
+.ops-kpis button:hover { border-color:var(--tone); box-shadow:0 4px 14px #2c3d6710 }
+.ops-kpis span { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:12px; background:color-mix(in srgb,var(--tone) 11%,white); color:var(--tone) }
+.ops-kpis b,.ops-kpis strong,.ops-kpis small { display:block }
+.ops-kpis b { font:700 27px/1.08 system-ui }
+.ops-kpis strong { font-size:13px; margin:3px 0; font-weight:600 }
+.ops-kpis small { font-size:12px; color:#74809b }
+.ops-list { background:white; border:1px solid var(--line); border-radius:14px; overflow:clip }
+.ops-tabs { background:#fafbfe; border-bottom:1px solid var(--line) }
+.ops-tabs button { flex:1; height:50px; color:#576782; font-weight:550; white-space:nowrap; position:relative }
+.ops-tabs button + button::before { content:''; position:absolute; left:0; top:18px; height:14px; width:1px; background:#e6e9f1 }
+.ops-tabs small,.filters small { display:inline-block; font-variant-numeric:tabular-nums; margin-left:6px; font-size:11px }
+.ops-tabs small { border-radius:6px; padding:1px 6px; background:#edf0f7 }
+.ops-tabs button:hover,.ops-tabs button[aria-current] { color:var(--accent); background:#f0f1ff }
+.ops-tabs [aria-current]::after { content:''; position:absolute; bottom:-1px; height:3px; inset-inline:15%; border-radius:3px 3px 0 0; background:currentColor }
+.ops-tabs [aria-current] small { background:#e1e3ff }
+.tools { padding:14px var(--edge); gap:10px; justify-content:space-between; flex-wrap:wrap }
+.filters { border-radius:9px; padding:3px; background:#f4f6fb }
+.filters button { color:#62728e; border-radius:6px; padding:6px 12px; font-size:13px; white-space:nowrap }
+.filters button:hover,.filters [aria-pressed=true] { color:var(--accent); background:white; box-shadow:0 2px 6px #34446916 }
+.find { gap:10px; min-width:0 }
+.find select { cursor:pointer }
+.search { width:210px; color:var(--muted) }
+.search input { min-width:0; width:100%; color:var(--ink); outline:none }
+.task-body { padding:var(--edge) }
+.empty { display:grid; justify-items:center; gap:10px; padding:65px 15px; color:var(--muted) }
+.empty button { color:var(--accent) }
+.ops-chat { display:flex; flex-direction:column; min-height:0; width:clamp(340px,26vw,410px); max-width:100%; border-left:1px solid var(--line); background:#f7f8ff }
+.drawer-title { padding:14px 16px; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--line); background:white }
+.drawer-title strong { gap:8px; font-size:16px }
+.drawer-title strong svg { color:var(--accent) }
+.drawer-title button { margin-left:auto; color:#657491; padding:4px; border-radius:6px }
+.drawer-title button:hover { color:var(--accent); background:var(--wash) }
+.drawer-title p { width:100%; font-size:12px; margin:0; color:#61708b }
+.ops-chat :deep(.chat-screen) { min-height:0; flex:1 }
+.shade { display:none }
+@container ops-screen (max-width:945px) {
+  .ops-chat,.shade { position:absolute; inset:0 0 0 auto; z-index:4 }
+  .shade { display:block; left:0; background:#18244233 }
+  .ops-chat { width:min(400px,100%); box-shadow:-8px 0 30px #17254812 }
+}
+@container ops-main (max-width:840px) {
+  .ops-kpis { gap:8px }
+  .ops-kpis button { gap:8px }
+  .ops-kpis span { width:32px; height:32px; border-radius:9px }
+  .ops-list { --edge:14px }
+  .filters button { padding-inline:9px }
+}
+@container ops-main (max-width:695px) {
+  .ops-kpis span,.ops-kpis small { display:none }
+  .ops-kpis button { text-align:center; padding:11px 2px 6px }
+  .ops-kpis b { font-size:22px }
+  .ops-tabs button { font-size:13px }
+  .find { flex:1 1 100% }
+  .search { flex:1; min-width:0 }
+}
+@container ops-main (max-width:520px) {
+  .ops-head { gap:7px; flex-wrap:wrap; margin-bottom:12px }
+  .ops-head h2 { font-size:18px }
+  .ops-kpis { gap:4px; margin-bottom:12px }
+  .ops-kpis strong { font-size:12px }
+  .ops-list { --edge:10px }
+  .ops-tabs small,.filters small { display:none }
+  .ops-tabs button { font-size:12px; height:43px }
+  .tools { padding-block:10px }
+  .filters { width:100% }
+  .filters button { flex:1; padding-inline:4px }
 }
 </style>

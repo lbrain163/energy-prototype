@@ -115,7 +115,11 @@ function send() {
 }
 function keydown(e) {
   if (e.target===draft.value && preview.value) showPreview('')
-  if (e.key==='Escape' && menu.value) {close();focus()}
+  if (e.key==='Escape' && menu.value) {
+    e.stopPropagation()
+    close()
+    focus()
+  }
   if (e.key==='Enter' && !e.isComposing && !e.shiftKey && e.target===draft.value) {
     e.preventDefault()
     send()

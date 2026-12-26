@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
-const props = defineProps({ points:Array, signal:Object, limits:Object, large:Boolean })
+const props = defineProps({ points:Array, signal:Object, limits:Object, large:Boolean, markSamples:Boolean, probeTime:Number })
+const emit = defineEmits(['probe'])
 const root = ref(null)
 const gradient = 'area-' + useId()
 const width = ref(280)
@@ -26,7 +27,8 @@ function displayTime(time, seconds) {
   const prefix = crossesDate.value ? (date.getMonth() + 1) + '/' + date.getDate() + ' ' : ''
   return prefix + clock(time, seconds)
 }
-const labels = computed(() => [0, .5, 1].map(f => {
+const sampleLabels = computed(() => props.markSamples && props.points.length <= 3)
+const labels = computed(() => sampleLabels.value ? props.points.map(p => clock(p.time)) : [0, .5, 1].map(f => {
   const time = first.value.time + duration.value * f
   return f === .5 ? clock(time, duration.value < 60000) : displayTime(time, duration.value < 60000)
 }))
@@ -78,7 +80,11 @@ const path = computed(() => props.points.map((p,i) =>
   (i ? 'L' : 'M') + x(p.time).toFixed(2) + ' ' + y(p.value).toFixed(2)
 ).join(' '))
 const cursor = ref(null)
-const point = computed(() => cursor.value == null ? null : props.points[cursor.value])
+const inspected = computed(() => cursor.value == null ? null : props.points[cursor.value])
+// 运维多图按同一时刻联动，只展示实际存在的采样点。
+watch(() => inspected.value?.time, time => emit('probe', time))
+const point = computed(() => inspected.value || (props.probeTime == null
+  ? null : props.points.find(p => p.time === props.probeTime)))
 watch(duration, () => { cursor.value = null })
 function inspect(event) {
   const position = event.clientX - root.value.getBoundingClientRect().left
@@ -99,7 +105,7 @@ function stepBy(delta) {
   <div ref="root" class="plot" :style="{height:height+'px'}" @pointermove="inspect" @pointerdown="inspect"
        @pointerleave="cursor=null" @blur="cursor=null" @keydown.left.prevent="stepBy(-1)" @keydown.right.prevent="stepBy(1)"
        @keydown.esc="cursor=null" tabindex="0" role="img"
-       :aria-label="signal.name + '趋势，' + labels[0] + ' 至 ' + labels[2] + '，从 ' + first.value + ' 到 ' + last.value + ' ' + signal.unit">
+       :aria-label="signal.name + '趋势，' + labels[0] + ' 至 ' + labels.at(-1) + '，从 ' + first.value + ' 到 ' + last.value + ' ' + signal.unit">
     <svg class="trend-plot" :viewBox="'0 0 ' + width + ' ' + height" aria-hidden="true">
       <defs>
         <linearGradient v-for="mode in ['fill','stroke']" :key="mode" gradientUnits="userSpaceOnUse"
@@ -118,10 +124,14 @@ function stepBy(delta) {
         <line :x1="left" :x2="right" :y1="y(line.value)" :y2="y(line.value)" stroke="var(--danger)" stroke-dasharray="4 3" opacity=".8"/>
         <text :x="left - 6" :y="y(line.value)" dy=".35em" text-anchor="end">{{ line.value }}</text>
       </g>
+      <g v-if="markSamples">
+        <circle v-for="p in points.slice(0,-1)" :key="p.time" :cx="x(p.time)" :cy="y(p.value)"
+                r="4" :fill="'url(#' + gradient + 'stroke)'" stroke="white" stroke-width="1.5"/>
+      </g>
       <circle :cx="right" :cy="y(last.value)" r="5.5" fill="var(--series)" opacity=".16"/>
       <circle :cx="right" :cy="y(last.value)" r="3.5" fill="var(--series)" stroke="white" stroke-width="1.5"/>
-      <text v-for="(label,i) in labels" :key="i" :x="left+(right-left)*i/2" :y="height-3"
-            :text-anchor="['start','middle','end'][i]">{{ label }}</text>
+      <text v-for="(label,i) in labels" :key="i" :x="sampleLabels ? x(points[i].time) : left+(right-left)*i/2" :y="height-3"
+            :text-anchor="i===0 ? 'start' : i===labels.length-1 ? 'end' : 'middle'">{{ label }}</text>
       <g v-if="point">
         <line :x1="x(point.time)" :x2="x(point.time)" :y1="top" :y2="bottom" stroke="#8490aa" stroke-dasharray="3 3"/>
         <circle :cx="x(point.time)" :cy="y(point.value)" r="4" :fill="'url(#' + gradient + 'stroke)'" stroke="white" stroke-width="1.5"/>

@@ -1,5 +1,5 @@
 <script setup>
-import {computed, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref} from 'vue'
 import Icon from './Icon.vue'
 import TopBar from './TopBar.vue'
 import Chat from './Chat.vue'
@@ -20,8 +20,7 @@ const page = ref(pages[0])
 const compact = window.matchMedia('(max-width: 940px)')
 const collapsed = ref(compact.matches)
 const device = ref('ESS-02')
-const section = ref('events')
-const opsQuery = ref('')
+const opsSelection = ref({ section:'events', query:'' })
 const sessionQuery = ref('')
 const searching = ref(false)
 const sessionSearch = ref(null)
@@ -85,14 +84,14 @@ function selectDevice(id) {
   navigate('devices')
 }
 function selectOps(key, query = '') {
-  section.value = key
-  opsQuery.value = query
+  opsSelection.value = { section:key, query }
   navigate('ops')
 }
-function askDevice(id, draft) {
-  active.value.deviceId = id
-  if (draft) active.value.draft = draft
-  navigate('chat')
+// 同一告警从工单或规则打开时可以继续问答，不改动设备会话或首页草稿。
+const opsSessions = reactive({})
+function getOpsSession(key, deviceId, draft) {
+  if (!opsSessions[key]) opsSessions[key] = { ...newSession(null, deviceId), draft }
+  return opsSessions[key]
 }
 function resize() { collapsed.value = compact.matches }
 let timer
@@ -143,7 +142,7 @@ onBeforeUnmount(() => {
           <p v-if="!groups.length" class="ai-no-match">未找到匹配的会话</p>
         </template>
         <DevicePanel v-else-if="page.id==='devices'" :energy="energy" :device-id="device" @select="selectDevice"/>
-        <OpsPanel v-else :energy="energy" :section="section" :query="opsQuery" @select="selectOps" @update:query="opsQuery=$event"/>
+        <OpsPanel v-else :energy="energy" v-bind="opsSelection" @select="selectOps"/>
       </div>
     </aside>
     <main class="ai-main">
@@ -155,8 +154,8 @@ onBeforeUnmount(() => {
       <div v-else :key="page.id" class="ai-details" :class="{ 'device-view':page.id === 'devices' }">
         <DeviceDetail v-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
                       :session="deviceSessions[device]" @ops="selectOps('events',$event)"/>
-        <OpsDetail v-else :energy="energy" :section="section" v-model:query="opsQuery" @select="selectOps"
-                   @device="selectDevice" @chat="askDevice"/>
+        <OpsDetail v-else :energy="energy" :selection="opsSelection" @update:query="opsSelection.query=$event" @select="selectOps"
+                   @device="selectDevice" :get-session="getOpsSession"/>
       </div>
     </main>
   </div>

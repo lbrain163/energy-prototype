@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
+import { log } from './opsLog.js'
 import Icon from './Icon.vue'
 import DeviceVisual from './DeviceVisual.vue'
 import SignalMonitor from './SignalMonitor.vue'
@@ -48,8 +49,7 @@ function run(command) {
 }
 function simulate(message) {
   note.value = `${device.value.id} · ${message}`
-  props.energy.logs.unshift(note.value)
-  props.energy.logs.splice(12)
+  log(props.energy,note.value)
 }
 function exportSample() {
   const sample = {
@@ -190,7 +190,7 @@ function exportSample() {
 
     <template v-else>
       <p class="muted">全部设备的最近操作</p>
-      <div v-for="(log, index) in energy.logs" :key="index" class="entry"><Icon name="activity" :size="16"/>{{ log }}</div>
+      <div v-for="(entry, index) in energy.logs" :key="index" class="entry"><Icon name="activity" :size="16"/>{{ entry.time }} · {{ entry.message }}</div>
       <p v-if="!energy.logs.length" class="empty">暂无驱动日志</p>
     </template>
   </div>

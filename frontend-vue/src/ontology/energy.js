@@ -6,6 +6,8 @@ import {
 
 import { DEVICES, DEVICE_COMMANDS, basicInfo, signalRows, metricLabel, metricUnit, cabinetRule, fanRule } from './signals.js'
 import { createMonitoring, refresh } from './monitoring.js'
+import { log } from './opsLog.js'
+import { createTasks, runDueTasks } from './opsTasks.js'
 
 export { ALARMS, PROJECTS, SAMPLE_SOP, SITES, WORK_ORDERS }
 export { NAMEPLATES } from '../../../shared/ontology-demo/data.js'
@@ -16,16 +18,20 @@ const alarmsOf = id => ALARMS.filter(alarm => alarm.deviceCode === id)
 const orderOf = alarm => WORK_ORDERS.find(order => order.alarmId === alarm?.id)
 
 export function createEnergy() {
-  return reactive({
+  const energy = reactive({
     alarmStatus: Object.fromEntries(ALARMS.map(alarm => [alarm.id, alarm.status])),
+    orderStatus: Object.fromEntries(WORK_ORDERS.map(order => [order.id, order.status])),
     rules: { 'ESS-02': cabinetRule, 'PV-0088': fanRule },
     links: { 'ESS-02': 'WO2290' },
     onboarded: new Set(['ESS-02', 'PV-0088']),
     metrics: Object.fromEntries(DEVICES.map(device => [device.id, { ...device.metrics }])),
     monitoring: createMonitoring(),
+    tasks: createTasks(),
     extraAttrs: {},
-    logs: ['本地模拟已就绪，ESS-02、PV-0088 已接入。']
+    logs: []
   })
+  log(energy, '本地模拟已就绪，ESS-02、PV-0088 已接入。','系统')
+  return energy
 }
 
 export function deviceStatus(energy, device) {
@@ -37,11 +43,7 @@ export function deviceStatus(energy, device) {
 export function tick(energy) {
   const now = Date.now()
   for (const device of DEVICES) refresh(energy, device.id, now)
-}
-
-function log(energy, message) {
-  energy.logs.unshift(message)
-  energy.logs.splice(12)
+  runDueTasks(energy, now)
 }
 
 export function alarmReading(energy, alarm) {
@@ -50,7 +52,7 @@ export function alarmReading(energy, alarm) {
 
 function alarmLine(energy, alarm, includeCurrent = true) {
   const order = orderOf(alarm)
-  const work = order ? `${order.id} ${order.name}（${order.status}），负责人为${order.assignee}` : '暂无关联工单'
+  const work = order ? `${order.id} ${order.name}（${energy.orderStatus[order.id]}），负责人为${order.assignee}` : '暂无关联工单'
   const signal = includeCurrent && alarmReading(energy, alarm)
   const live = signal?.abnormal ? `当前${signal.name} ${signal.display}，正常范围 ${signal.range}，${signal.deviation}。` : ''
   return `${alarm.deviceCode} · ${alarm.id} ${alarm.name}（${energy.alarmStatus[alarm.id]}），触发时${alarm.variable} ${alarm.value}。${live}\n${work}。`
@@ -202,6 +204,7 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '', f
   if (/规则/.test(text)) {
     if (/启用|创建|新增|设置|配置/.test(text)) {
       energy.rules[id] = device.type === 'StorageCabinet' ? cabinetRule : energy.rules[id] || '关键运行指标越限时生成告警'
+      log(energy, id + ' 已启用告警规则','告警工单')
       return reply(`${id} 已启用规则“${energy.rules[id]}”。`)
     }
     return reply(energy.rules[id] ? `${id} 当前规则为“${energy.rules[id]}”。` : `${id} 尚未配置告警规则。`)
@@ -210,15 +213,24 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '', f
     const linked = orderOf(events[0])
     if (!linked) return reply(`${id} 暂无可联动的工单。`)
     energy.links[id] = linked.id
+    log(energy, id + ' 已联动工单 ' + linked.id,'告警工单')
     return reply(`已联动 ${id} → ${events[0].id} → ${linked.id}。`)
   }
   if (/排障|故障|原因|排查|处置|过温|诊断/.test(text)) {
+    if (id === 'PV-0088') return reply([
+      report, samples(device,'fanRpm'),
+      '建议对照同一时段的风扇运行记录和转速采样，核实低转速持续时间，将复核结果补充到关联工单。'
+    ].join('\n'))
+    if (id === 'DG003') return reply([
+      report,
+      '最后一条历史采样早于告警触发时间。建议补查告警前后的功率记录，核对恢复时间，并在巡检记录中注明采样缺口。'
+    ].join('\n'))
     if (id !== 'ESS-02') return reply(report)
     const first = device.history.at(-3)
     const last = device.history.at(-1)
     return reply([
       report,
-      `近三次采样中，柜温从 ${first.tempC}℃ 升至 ${last.tempC}℃，超过 40℃ 阈值。功率同期从 ${first.powerKw} kW 升至 ${last.powerKw} kW。`,
+      `近三次历史采样中，柜温从 ${first.tempC}℃ 升至 ${last.tempC}℃，超过 40℃ 阈值。功率同期从 ${first.powerKw} kW 升至 ${last.powerKw} kW。`,
       '负荷上升可能与升温有关，现有数据不足以确定根因。建议由工单负责人核对负荷和散热记录，按处置规范复核柜温并回写工单状态。'
     ].join('\n'))
   }

@@ -6,7 +6,7 @@ import EnergyFlow from './EnergyFlow.vue'
 import {answerQuestion,deviceStatus,signalRows} from './energy'
 import {prompts} from './catalog'
 
-const props = defineProps({session:Object, energy:Object, device:Object})
+const props = defineProps({session:Object, energy:Object, device:Object, alarm:Object})
 const emit = defineEmits(['device','ops'])
 const s = props.session
 const composer = ref(null)
@@ -17,6 +17,11 @@ const status = computed(() => {
 })
 const devicePrompts = computed(() => {
   const d = props.device
+  if (props.alarm) return [
+    '查看' + props.alarm.id + '的告警及关联工单',
+    '对比最近三次' + props.alarm.variable + '采样',
+    '查看当前设备的告警规则'
+  ]
   if (!d.online || !props.energy.onboarded.has(d.id)) return [
     d.online ? '接入 ' + d.id : '查看最近一次历史采样',
     '查看设备基础信息', '有哪些关联告警和工单？'
@@ -58,7 +63,7 @@ onMounted(bottom)
     </div>
     <div v-if="device && !s.messages.length" class="device-welcome">
       <h3><span><Icon name="bot" :size="18"/></span>能源管家</h3>
-      <p>已关联当前设备，你可以直接提问。</p>
+      <p>{{ alarm ? '已关联告警与设备，可查看触发原因和处置进度。' : '已关联当前设备，你可以直接提问。' }}</p>
       <button v-for="prompt in devicePrompts" :key="prompt" @click="composer.fill(prompt)">
         {{ prompt }}<Icon name="arrowRight" :size="14"/>
       </button>
