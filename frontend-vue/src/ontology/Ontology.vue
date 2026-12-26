@@ -7,6 +7,13 @@ import Chat from './Chat.vue'
 import ProjectPanel from './ProjectPanel.vue'
 import ProjectDetail from './ProjectDetail.vue'
 import { projectList } from './projects.js'
+import WorkbenchPanel from './WorkbenchPanel.vue'
+import WorkbenchDetail from './WorkbenchDetail.vue'
+import {initKnowledge} from './knowledge.js'
+import KnowledgePanel from './KnowledgePanel.vue'
+import KnowledgeDetail from './KnowledgeDetail.vue'
+import SettingsPanel from './SettingsPanel.vue'
+import SettingsDetail from './SettingsDetail.vue'
 import DevicePanel from './DevicePanel.vue'
 import DeviceDetail from './DeviceDetail.vue'
 import OpsPanel from './OpsPanel.vue'
@@ -21,13 +28,29 @@ const pages = [
   {id:'chat', label:'对话', pane:'工作会话'},
   {id:'projects', label:'项目', pane:'项目目录'},
   {id:'devices', label:'设备', pane:'设备目录'},
-  {id:'ops', label:'运维', pane:'运维中心'}
+  {id:'ops', label:'运维', pane:'运维中心'},
+  {id:'workbench', label:'工作台', pane:'我的工作台'},
+  {id:'knowledge', label:'知识库', pane:'知识库'},
+  {id:'settings', label:'设置', pane:'个人设置'}
 ]
 const page = ref(pages[0])
 const compact = window.matchMedia('(max-width: 940px)')
 const collapsed = ref(compact.matches)
 const device = ref('ESS-02')
 const opsSelection = ref({ section:'events', query:'' })
+const library = reactive({ category:'', tab:'overview', documentId:'' })
+const librarySessions = reactive({})
+function librarySession(key) {
+  librarySessions[key] ??= newSession()
+  return librarySessions[key]
+}
+function closeCompactPanel() { if (compact.matches) collapsed.value = true }
+function openLibrary(doc) {
+  library.category = doc?.category || ''
+  library.tab = 'files'
+  library.documentId = doc?.id || ''
+  navigate('knowledge')
+}
 const sessionQuery = ref('')
 const searching = ref(false)
 const sessionSearch = ref(null)
@@ -59,12 +82,14 @@ const project = ref(projectList[0])
 const projectSessions = reactive(Object.fromEntries(projectList.map(({id}) =>
   [id, { ...newSession(), period:'day' }]
 )))
-// 每个演示项目可以直接打开。只在地址中保留项目标识，不带会话内容。
-watch(() => route.query.project, id => {
+// 直达链接仅记录页面和项目标识，不包含用户问答或个人资料。
+const linkedViews = ['workbench','knowledge','settings']
+watch(() => [route.query.project, route.query.view], ([id, view]) => {
   const target = projectList.find(item => item.id === id)
-  if (!target) return
-  project.value = target
-  page.value = pages.find(p => p.id === 'projects')
+  if (target) project.value = target
+  const next = target ? 'projects' : linkedViews.includes(view) ? view : null
+  if (next) page.value = pages.find(p => p.id === next)
+  else if (linkedViews.includes(page.value.id) || page.value.id === 'projects') page.value = pages[0]
 }, {immediate:true})
 function selectProject(item) {
   project.value = item
@@ -84,8 +109,9 @@ function navigate(id, fromRail = false) {
   const same = page.value.id === id
   page.value = pages.find(p => p.id === id)
   const projectId = id === 'projects' ? project.value.id : undefined
-  if (route.query.project !== projectId) {
-    router.replace({query:{...route.query, project:projectId}})
+  const view = linkedViews.includes(id) ? id : undefined
+  if (route.query.project !== projectId || route.query.view !== view) {
+    router.replace({query:{...route.query, project:projectId, view}})
   }
   if (fromRail) collapsed.value = same ? !collapsed.value : false
   else if (compact.matches) collapsed.value = true
@@ -105,6 +131,11 @@ function addSession() {
   sessions.value.unshift(newSession())
   selectSession(sessions.value[0])
 }
+function usePrompt(text) {
+  addSession()
+  active.value.draft = text
+  nextTick(() => document.querySelector('.ai-main #draft')?.focus())
+}
 function selectDevice(id) {
   device.value = id
   navigate('devices')
@@ -122,6 +153,7 @@ function getOpsSession(key, deviceId, draft) {
 function resize() { collapsed.value = compact.matches }
 let timer
 onMounted(() => {
+  initKnowledge()
   timer = window.setInterval(() => tick(energy), 2000)
   compact.addEventListener('change', resize)
 })
@@ -133,7 +165,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="energy-ai" :class="{collapsed}">
-    <TopBar :energy="energy" :sessions="sessions" @session="selectSession" @project="selectProject" @device="selectDevice" @ops="selectOps"/>
+    <TopBar :energy="energy" :sessions="sessions" @session="selectSession" @project="selectProject" @device="selectDevice" @ops="selectOps" @library="openLibrary"/>
     <nav class="ai-rail" aria-label="智能平台">
       <button v-for="item in pages" :key="item.id" :data-go="item.id"
               :aria-current="page.id === item.id ? 'page' : undefined" @click="navigate(item.id,true)">
@@ -169,7 +201,10 @@ onBeforeUnmount(() => {
         </template>
         <ProjectPanel v-else-if="page.id==='projects'" :current="project.id" @select="selectProject"/>
         <DevicePanel v-else-if="page.id==='devices'" :energy="energy" :device-id="device" @select="selectDevice"/>
-        <OpsPanel v-else :energy="energy" v-bind="opsSelection" @select="selectOps"/>
+        <OpsPanel v-else-if="page.id==='ops'" :energy="energy" v-bind="opsSelection" @select="selectOps"/>
+        <WorkbenchPanel v-else-if="page.id==='workbench'" :energy="energy" @select="closeCompactPanel"/>
+        <KnowledgePanel v-else-if="page.id==='knowledge'" :view="library" @select="closeCompactPanel"/>
+        <SettingsPanel v-else @select="closeCompactPanel"/>
       </div>
     </aside>
     <main class="ai-main">
@@ -182,6 +217,9 @@ onBeforeUnmount(() => {
         <ProjectDetail v-if="page.id==='projects'" :project="project" :energy="energy" :session="projectSessions[project.id]"/>
         <DeviceDetail v-else-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
                       :session="deviceSessions[device]" @ops="selectOps('events',$event)"/>
+        <WorkbenchDetail v-else-if="page.id==='workbench'" :energy="energy" @project="selectProject" @device="selectDevice" @ops="selectOps"/>
+        <KnowledgeDetail v-else-if="page.id==='knowledge'" :view="library" :energy="energy" :get-session="librarySession"/>
+        <SettingsDetail v-else-if="page.id==='settings'" @use="usePrompt"/>
         <OpsDetail v-else :energy="energy" :selection="opsSelection" @update:query="opsSelection.query=$event" @select="selectOps"
                    @device="selectDevice" :get-session="getOpsSession"/>
       </div>
@@ -206,8 +244,9 @@ onBeforeUnmount(() => {
 .energy-ai :focus-visible {outline:2px solid #898af4; outline-offset:2px}
 .energy-ai svg {flex:none; vertical-align:middle}
 .energy-ai button {touch-action:manipulation}
-.energy-ai .ai-rail {grid-area:2/1; display:flex; flex-direction:column; align-items:center; gap:13px; padding-top:19px; border-right:1px solid var(--line); background:white}
-.ai-rail button {width:calc(100% - 16px); height:69px; display:grid; place-content:center; justify-items:center; gap:5px; border-radius:13px; font-size:13px; font-weight:550; color:#55637e}
+.energy-ai .ai-rail {grid-area:2/1; display:flex; flex-direction:column; align-items:center; gap:clamp(3px,1.2vh,13px); overflow-y:auto; scrollbar-width:thin; padding:14px 0; border-right:1px solid var(--line); background:white}
+.ai-rail [data-go=settings] {margin-top:auto}
+.ai-rail button {flex:none; width:calc(100% - 14px); height:clamp(56px,8.75vh,69px); display:grid; place-content:center; justify-items:center; gap:5px; border-radius:13px; font-size:13px; font-weight:550; color:#55637e}
 .ai-rail button:hover,.ai-pane-head button:hover,.ai-sessions button:hover,.ai-expand:hover {background:#f0f2fc; color:var(--accent)}
 .ai-rail [aria-current],.ai-sessions [aria-current=true] {color:var(--accent); background:#eaebff; font-weight:600}
 .ai-pane {grid-area:2/2; background:#f8f9fc; display:flex; flex-direction:column; border-right:1px solid var(--line); min-height:0}
@@ -237,10 +276,15 @@ onBeforeUnmount(() => {
   .ai-pane {grid-area:auto; position:absolute; inset:var(--bar) auto 0 var(--rail); width:min(264px,calc(100vw - var(--rail))); z-index:8; box-shadow:10px 0 42px #233a6214}
   .ai-scrim {display:block; position:absolute; inset:var(--bar) 0 0 var(--rail); background:#25315440; z-index:7}
 }
+@media(min-width:621px) and (max-height:540px){
+  .energy-ai .ai-rail {gap:3px; padding:5px 0}
+  .ai-rail button {height:clamp(40px,calc((100dvh - var(--bar) - 28px) / 7),55px); font-size:11px; gap:1px}
+  .ai-rail button svg {width:19px; height:19px}
+}
 @media(max-width:620px){
   .energy-ai,.energy-ai.collapsed {--bar:54px; --rail:0px; grid-template-rows:var(--bar) minmax(0,1fr) 60px}
   .energy-ai .ai-rail {grid-area:3/1/4/4; flex-direction:row; justify-content:space-around; gap:0; border-top:1px solid var(--line); padding:0; border-right:none}
-  .ai-rail button {height:100%; width:25%; font-size:12px; gap:2px; border-radius:0}
+  .ai-rail button {height:100%; width:calc(100% / 7); font-size:clamp(11px,2.9vw,12px); gap:2px; border-radius:0}
   .ai-rail button svg {width:22px; height:22px}
   .ai-pane,.ai-scrim {bottom:60px}
   .ai-expand {left:8px; top:9px}

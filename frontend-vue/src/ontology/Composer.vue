@@ -1,10 +1,12 @@
 <script setup>
-import {computed,nextTick,onBeforeUnmount,onMounted,ref} from 'vue'
+import {computed,nextTick,onBeforeUnmount,onMounted,ref,watch} from 'vue'
 import Icon from './Icon.vue'
-import {agents,documents,models} from './catalog'
+import {agents,models} from './catalog'
+import {knowledge} from './knowledge.js'
+import {preferences} from './preferences.js'
 import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,signalRows} from './energy'
 
-const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean,projectMode:Boolean})
+const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean,projectMode:Boolean,libraryDocs:Array})
 const emit = defineEmits(['send'])
 const s = props.session
 const compact = computed(() => props.fixedDevice || props.projectMode)
@@ -12,13 +14,20 @@ const draft = ref(null), pick = ref(null), box = ref(null), popup = ref(null)
 const menu = ref(''), filter = ref(''), preview = ref(''), anchor = ref(null), position = ref({})
 const search = ref(null)
 const device = computed(() => DEVICES.find(d => d.id === s.deviceId))
-const match = text => text.toLowerCase().includes(filter.value.toLowerCase().trim())
+const match = text => !filter.value || text.toLowerCase().includes(filter.value.toLowerCase().trim())
 const groups = computed(() => SITES.map(site => ({
   ...site, devices: DEVICES.filter(d => d.siteId===site.id && match([site.name,site.id,d.id,d.name].join(' ')))
     .map(d => ({ ...d, status:deviceStatus(props.energy,d) }))
 })).filter(site => site.devices.length))
 const availableAgents = computed(() => agents.filter(a => match(a.name + a.info)))
-const availableDocs = computed(() => documents.filter(doc => match(doc.name + doc.text)))
+const availableDocs = computed(() => (props.libraryDocs || knowledge.docs).filter(doc => doc.searchable && match(doc.name + doc.text)))
+const availablePrompts = computed(() => preferences.prompts.filter(p=>match(p.title+' '+p.category+' '+p.text)))
+// 用户可能在另一页清理了草稿里引用的知识库附件。
+watch(() => [knowledge.ready, knowledge.docs.length], () => {
+  if (knowledge.ready && s.references.length) {
+    s.references = s.references.filter(ref => knowledge.docs.some(doc => doc.id === ref.id))
+  }
+}, {immediate:true})
 const adding = computed(() => menu.value==='sources' || menu.value==='knowledge')
 const deviceTemplate = ref('ESS-02')
 let atIndex = -1, selection = [0,0]
@@ -159,13 +168,13 @@ defineExpose({fill, showPreview, onboard, focus})
         <Icon name="clip" :size="15"/><b>{{ f.name }}</b>
         <button :aria-label="'移除附件 '+f.name" title="移除附件" @click="s.files.splice(i,1)"><Icon name="close" :size="14"/></button>
       </span>
-      <span v-for="(doc,i) in s.references" :key="doc.id" class="reference" :title="doc.text">
+      <span v-for="(doc,i) in s.references" :key="doc.id" class="reference" :title="doc.text.slice(0,350)">
         <Icon name="book" :size="16"/><b>{{ doc.name }}</b>
         <button :aria-label="'移除引用 '+doc.name" title="移除引用" @click="s.references.splice(i,1)"><Icon name="close" :size="14"/></button>
       </span>
     </div>
     <textarea id="draft" ref="draft" rows="3" aria-label="输入问题" :value="preview || s.draft" :class="{preview}"
-              :placeholder="projectMode ? '询问当前项目，@ 关联智能体…' : fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
+              :placeholder="libraryDocs ? '针对所选知识提问…' : projectMode ? '询问当前项目，@ 关联智能体…' : fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
     <div class="tools">
       <input type="file" ref="pick" hidden multiple @change="attach">
       <button class="add" title="添加附件" aria-label="添加附件" :aria-expanded="adding"
@@ -178,6 +187,9 @@ defineExpose({fill, showPreview, onboard, focus})
       </button>
       <button v-else-if="!projectMode" class="tool" data-devices title="关联设备或接入新设备" aria-label="关联设备" @click="open('devices',$event.currentTarget)">
         <Icon name="devices" :size="18"/><span>设备</span>
+      </button>
+      <button v-if="!compact" class="tool" aria-label="选择提示词" title="提示词库" @click="open('prompts',$event.currentTarget)">
+        <Icon name="prompt" :size="18"/><span>提示词</span>
       </button>
       <button class="tool model" title="选择模型（演示）" aria-label="选择模型" @click="open('models',$event.currentTarget)">
         <Icon name="model" :size="19"/>{{ s.model.name }}<Icon name="chevronDown" :size="13"/>
@@ -200,11 +212,20 @@ defineExpose({fill, showPreview, onboard, focus})
           <Icon name="book" :size="19"/>知识库
         </button>
       </template>
+      <template v-else-if="menu==='prompts'">
+        <header>提示词库<small>我的提示词</small></header>
+        <input v-model="filter" ref="search" aria-label="搜索个人提示词" placeholder="搜索名称、分类或内容"
+          @keydown.enter.prevent="!$event.isComposing && availablePrompts.length===1 && fill(availablePrompts[0].text)">
+        <button v-for="p in availablePrompts" :key="p.id" class="choice" :title="p.text" @click="fill(p.text)">
+          <Icon name="prompt"/><span>{{ p.title }}<small>{{ p.category }}</small></span>
+        </button>
+        <small v-if="!availablePrompts.length">暂无匹配的提示词，可在设置中管理。</small>
+      </template>
       <template v-else-if="menu==='knowledge'">
-        <header>知识库<small>本地示例</small></header>
+        <header>知识库<small>可检索资料 · {{ availableDocs.length }}</small></header>
         <input v-model="filter" ref="search" aria-label="搜索知识库资料" placeholder="搜索知识库资料"
                @keydown.enter.prevent="!$event.isComposing && availableDocs.length===1 && cite(availableDocs[0])">
-        <button v-for="doc in availableDocs" :key="doc.id" class="choice" :title="doc.text" @click="cite(doc)">
+        <button v-for="doc in availableDocs" :key="doc.id" class="choice" :title="doc.text.slice(0,350)" @click="cite(doc)">
           <Icon name="book"/><span>{{ doc.name }}</span>
           <Icon v-if="s.references.some(item => item.id===doc.id)" name="check"/>
         </button>
@@ -305,7 +326,7 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .picker>small,.picker section>small {padding:5px 8px}
 .picker input,.picker select {width:calc(100% - 8px); background:#f5f7fb; padding:7px 9px; border-radius:8px; margin:2px 4px 8px; font-size:13px}
 .picker .choice {gap:10px; justify-content:space-between; width:100%; text-align:left; padding:9px 10px; border-radius:9px}
-.choice span {flex:1}
+.choice span {flex:1; overflow-wrap:anywhere}
 .picker .fault {color:var(--danger)}
 .choice svg {color:var(--accent)}
 .device-links {display:flex; justify-content:space-between; border-top:1px solid var(--line); margin-top:5px; padding-top:6px}
@@ -328,6 +349,18 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .compact .tools .send { width:32px; height:32px }
 .compact .tools .add { height:28px }
 .compact .context span { font-size:12px }
+@container (max-width:675px) {
+  .tool span {display:none}
+  .tools {gap:3px}
+  .tools .tool {padding:0 4px}
+  .voice {display:none}
+}
+@container (max-width:350px) {
+  .tools .tool {padding:0 2px}
+  .tools {gap:2px}
+  .tools .tool.model {font-size:11px;gap:1px}
+  .tools .model svg:first-child {display:none}
+}
 @container (max-width:280px) {
   .compact .tools { gap:1px }
   .compact .tools .model { font-size:11px }

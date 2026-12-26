@@ -5,11 +5,49 @@ import Icon from './Icon.vue'
 import EnergyFlow from './EnergyFlow.vue'
 import {answerQuestion,deviceStatus,signalRows} from './energy'
 import {prompts} from './catalog'
+import {askKnowledge,knowledge,recordKnowledge,downloadDocument} from './knowledge.js'
+import {saveMemory,preferences} from './preferences.js'
+import {recall} from './recall.js'
 
-const props = defineProps({session:Object, energy:Object, device:Object, alarm:Object, project:Object})
+const props = defineProps({session:Object, energy:Object, device:Object, alarm:Object, project:Object, library:Object})
 const emit = defineEmits(['device','ops'])
 const s = props.session
-const embedded = computed(() => !!(props.device || props.project))
+const context = computed(() => props.project || props.library)
+const embedded = computed(() => !!(props.device || context.value))
+const exists = id => knowledge.docs.some(doc=>doc.id===id)
+const saved = question => preferences.memories.some(item=>item.text===question)
+const error = ref('')
+function remember(question) {
+  error.value = !saveMemory(question) ? preferences.error : ''
+}
+async function download(source) {
+  error.value=''
+  try { await downloadDocument(source) }
+  catch(e) { error.value=e.message }
+}
+function getAnswer(question, refs) {
+  if (props.library) return askKnowledge(question, refs.length ? refs : props.library.docs)
+  if (props.project) return props.project.answer(question)
+  const localAnswer = () => answerQuestion(props.energy,question,s.deviceId,s.agent?.id,!!props.device)
+  if (props.device) return localAnswer()
+  if (refs.length) {
+    const answer = askKnowledge(question, refs)
+    // 首页示例可同时显示采集与工单信息，上传资料中的文字永不执行。
+    if (prompts.some(p=>p.text===question)) {
+      const live = localAnswer()
+      return {...live, sources:answer.sources, text:live.text + (answer.sources.length ? '\n\n' + answer.text : '')}
+    }
+    return answer
+  }
+  const memory = recall(question)
+  if (memory.text) return memory
+  const answer = localAnswer()
+  if (memory.items.length) {
+    if (answer.text.startsWith('请用 @')) return { text:'根据已保存的会话记忆，' + memory.items.map(m=>m.text).join('\n') }
+    answer.memories = memory.items.map(m=>m.id)
+  }
+  return answer
+}
 const composer = ref(null)
 const log = ref(null)
 const status = computed(() => {
@@ -40,10 +78,15 @@ function send(text) {
   const question = text.trim()
   if (!question) return
   if (!s.messages.length) s.name = prompts.find(p=>p.text===question)?.name || question.slice(0,36)
-  const answer = props.project ? props.project.answer(question)
-    : answerQuestion(props.energy,question,s.deviceId,s.agent?.id,!!props.device)
+  const refs = s.references.filter(doc=>exists(doc.id))
+  const answer = getAnswer(question, refs)
+  if (refs.length || props.library) {
+    const ids = [...refs,...(answer.sources || [])].map(doc=>doc.id)
+    recordKnowledge(ids, !!props.library || !embedded.value, props.library?.category)
+  }
+  error.value = ''
   s.messages.push({question, answer, agent:s.agent?.name, model:s.model.name,
-    attachments:s.files.map(f=>f.name), references:s.references})
+    attachments:s.files.map(f=>f.name), references:refs})
   if (!embedded.value && answer.deviceId) s.deviceId = answer.deviceId
   s.example = false
   s.draft = ''
@@ -63,14 +106,15 @@ onMounted(bottom)
       <Icon name="devices" :size="17"/><strong>{{ device.name }}</strong>
       <span :data-state="status">{{ status }}</span>
     </div>
-    <div v-else-if="project" class="bound-device">
-      <Icon name="projects" :size="17"/><strong>{{ project.name }}</strong><span>{{ project.scope }}</span>
+    <div v-else-if="context" class="bound-device">
+      <Icon :name="library ? 'knowledge' : 'projects'" :size="17"/><strong :title="context.name">{{ context.name }}</strong><span>{{ context.scope }}</span>
     </div>
     <div v-if="embedded && !s.messages.length" class="device-welcome">
       <h3><span><Icon name="bot" :size="18"/></span>能源管家</h3>
-      <p v-if="project">可以问我这个项目的用能、设备和告警情况。</p>
+      <p v-if="library">在当前范围检索原文，回答下方可查看和下载引用资料。</p>
+      <p v-else-if="project">可以问我这个项目的用能、设备和告警情况。</p>
       <p v-else>{{ alarm ? '已关联告警与设备，可查看触发原因和处置进度。' : '已关联当前设备，你可以直接提问。' }}</p>
-      <button v-for="prompt in project ? project.prompts : devicePrompts" :key="prompt" @click="composer.fill(prompt)">
+      <button v-for="prompt in context ? context.prompts : devicePrompts" :key="prompt" @click="composer.fill(prompt)">
         {{ prompt }}<Icon name="arrowRight" :size="14"/>
       </button>
     </div>
@@ -82,11 +126,25 @@ onMounted(bottom)
             <small v-for="(file,j) in attachments" :key="j"><Icon name="clip" :size="15"/> {{ file }} · 仅本地</small>
             <details v-for="doc in references" :key="doc.id">
               <summary><Icon name="book" :size="15"/> {{ doc.name }} · 知识库</summary>
-              {{ doc.text }}
+              {{ doc.text.slice(0,1200) }}{{ doc.text.length>1200 ? '…' : '' }}
             </details>
           </div>
           <h3><span><Icon name="bot" :size="18"/></span>{{ agent || '能源管家' }}<small>{{ model }} · 模拟回答</small></h3>
           <div class="reply">{{ answer.text }}</div>
+          <div v-if="answer.sources?.length" class="sources">
+            <details v-for="(source,index) in answer.sources" :key="source.id">
+              <summary><Icon name="book" :size="14"/> [{{ index+1 }}] {{ source.name }}</summary>
+              <p>{{ source.text.slice(0,1500) }}{{ source.text.length>1500 ? '…' : '' }}</p>
+              <button v-if="exists(source.id)" @click="download(source)"><Icon name="download" :size="14"/> 下载原件</button>
+              <small v-else>原件已移除</small>
+            </details>
+          </div>
+          <template v-if="preferences.memoryEnabled && answer.memories">
+            <details class="recall" v-for="memory in preferences.memories.filter(m=>m.enabled && answer.memories.includes(m.id))" :key="memory.id">
+              <summary><Icon name="memory" :size="14"/> 相关记忆 · {{ memory.title }}</summary>
+              {{ memory.text }}
+            </details>
+          </template>
           <div class="metrics" v-if="answer.board" aria-label="设备信号量">
             <span v-for="row in signalRows(energy,answer.deviceId)" :key="row.key" :class="{ fault:row.abnormal }">
               {{ row.name }}{{ row.abnormal ? (row.high ? '偏高' : '偏低') : '' }}<b>{{ row.display }}</b>
@@ -94,6 +152,9 @@ onMounted(bottom)
             </span>
           </div>
           <div v-if="!embedded || i === s.messages.length - 1" class="links">
+            <button v-if="!embedded && !references?.length" class="remember" :disabled="saved(question)" @click="remember(question)" title="将这条提问加入个人会话记忆">
+              <Icon name="memory" :size="15"/>{{ saved(question) ? '已记住' : '记住这条提问' }}
+            </button>
             <button v-if="!device && answer.deviceId" @click="emit('device',answer.deviceId)"><Icon name="devices" :size="15"/>设备详情</button>
             <button v-if="!device && answer.deviceId" @click="emit('ops',answer.deviceId)"><Icon name="ops" :size="15"/>查看运维</button>
             <button v-for="cmd in answer.commandNames" :key="cmd" @click="composer.fill('执行 '+answer.deviceId+' 命令 '+cmd)">{{ cmd }}</button>
@@ -119,7 +180,8 @@ onMounted(bottom)
         </h1>
         <p>从设备监测到告警处置，随时解答你的能源业务问题</p>
       </header>
-      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!project" @send="send"/>
+      <small v-if="error" role="alert">{{ error }}</small>
+      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :library-docs="library?.docs" @send="send"/>
       <template v-if="!embedded && !s.messages.length">
         <div class="suggestions" aria-label="快捷问题">
           <button v-for="p in prompts" :key="p.name"
@@ -160,6 +222,14 @@ h3 {display:flex; align-items:center; gap:9px; font-size:15px; margin:23px 0 9px
 h3 span {display:grid; place-items:center; width:29px; height:29px; border-radius:10px; background:linear-gradient(125deg,#547ffd,#7752ee); color:white}
 h3 small,.notice {font-size:12px; color:var(--muted); font-weight:400}
 .reply {white-space:pre-line}
+.sources,.recall { margin-top:9px; font-size:13px; color:#465776 }
+.sources summary,.recall summary,.sources button { color:var(--accent); cursor:pointer }
+.sources details { border:1px solid var(--line); border-radius:8px; margin:6px 0; padding:6px 9px; background:white }
+.sources p { max-height:170px; overflow:auto; white-space:pre-wrap; margin:6px 0 }
+[role=alert] { color:var(--danger) }
+.links .remember { color:#647591 }
+.links .remember:disabled { color:#078473 }
+.device-welcome button { overflow-wrap:anywhere }
 .links {display:flex; gap:7px; flex-wrap:wrap; margin-top:16px}
 .links button {padding:5px 11px; font-size:13px; color:#4b57bc; line-height:1.5; border-radius:9px}
 .metrics {display:flex; gap:12px; flex-wrap:wrap; margin:16px 0}

@@ -1,4 +1,4 @@
-import {SAMPLE_SOP, TECH_DOCS} from './energy'
+import {SAMPLE_SOP, TECH_DOCS} from './energy.js'
 
 // 本地演示目录。接入 OpenAPI 后，在此处映射平台返回的模型和智能体。
 export const documents = [

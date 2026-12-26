@@ -1,5 +1,10 @@
 <script>
 const paths = {
+  workbench:'M3 4h8v7H3zM15 4h6v4h-6zM3 15h8v5H3zM15 12h6v8h-6z',
+  knowledge:'M12 6Q9 3 3 4a1 1 0 0 0-1 1v13q6-1 10 2 4-3 10-2V5a1 1 0 0 0-1-1q-6-1-9 2v14M5 8l4 1M5 12l4 1',
+  prompt:'M4 4h16v12H9l-5 4zM8 8h8m-8 4h4',
+  file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4',
+  memory:'M9 21h6m-6-4h6v-1a5 5 0 0 1 1.6-3.2 6.5 6.5 0 1 0-9.2 0A5 5 0 0 1 9 16zM10 9l2 2 2-2m-2 2v6',
   projects:'M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 11q9 5 18 0M12 12v4',
   hospital:'M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18M9 21v-6h6v6M12 6v5M9.5 8.5h5',
   office:'M2 21h20M4 21V4l10-2v19m0-13 6 1v12M8 7h2m-2 4h2m-2 4h2',

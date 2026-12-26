@@ -66,10 +66,11 @@ try {
   await picker('Qwen-Plus')
   const requestCount = requests.length
   const originalDraft = await draft.inputValue()
+  const sourceOption = el('.picker').getByRole('button',{name:'知识库',exact:true})
   const reference = '储能柜过温处置规范'
   const addReference = async () => {
     await click('添加附件')
-    await click('知识库')
+    await sourceOption.click()
     await page.getByPlaceholder('搜索知识库资料').fill('过温')
     await picker(reference)
     assert.ok((await el('.context').innerText()).includes(reference))
@@ -79,10 +80,10 @@ try {
   page.on('filechooser', () => fileDialogs++)
   for (const dismiss of [() => page.keyboard.press('Escape'), () => el('.brand strong').click()]) {
     await click('添加附件')
-    assert.ok(await button('本地文件').isVisible() && await button('知识库').isVisible())
+    assert.ok(await button('本地文件').isVisible() && await sourceOption.isVisible())
     await dismiss()
     await button('本地文件').waitFor({state:'hidden'})
-    assert.ok(await button('知识库').isHidden())
+    assert.ok(await sourceOption.isHidden())
   }
   await addReference()
   await click('移除引用 ' + reference)
