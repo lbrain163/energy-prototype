@@ -4,6 +4,7 @@ import Icon from './Icon.vue'
 import Chat from './Chat.vue'
 import ProjectScene from './ProjectScene.vue'
 import ProjectAnalysis from './ProjectAnalysis.vue'
+import ProjectOperations from './ProjectOperations.vue'
 import { projectSnapshot, projectAnswer } from './projects.js'
 
 const props = defineProps({ project:Object, session:Object, energy:Object })
@@ -14,18 +15,30 @@ const context = computed(() => ({
   name:props.project.name, scope:periods[period.value], prompts:snapshot.value.prompts,
   answer:question => projectAnswer(props.project,period.value,question,props.session.messages.at(-1)?.answer.contextQuestion)
 }))
-const icons = { '用电量':'bolt', '用电费用':'cost', '光伏发电量':'solar', '空调用电量':'ac',
+const icons = { '用电量':'bolt', '用水量':'water', '天然气用量':'gas', '用电负荷':'activity', '用电费用':'cost', '光伏发电量':'solar', '空调用电量':'ac',
   '设备在线率':'activity', '储能放电量':'storage', '荷电状态':'storage' }
 const main = ref(null)
 const inspector = ref(null)
 const selected = ref(null)
+const layer = ref('load')
+const layerOptions = computed(() => ({load:'用电负荷', usage:periods[period.value] + '用电', pending:'未完成工单'}))
+const readings = computed(() => {
+  if (props.project.id !== 'wuhan') return {}
+  if (layer.value === 'usage') {
+    return Object.fromEntries(snapshot.value.ranking.map(row => [row.name, row.value.toLocaleString('zh-CN') + ' kWh']))
+  }
+  return Object.fromEntries(props.project.nodes.map(n => [n.name, layer.value === 'pending' ? n.pending + ' 单' : n.value]))
+})
 const chat = ref(null)
 const open = ref(false)
 const dialog = ref(null)
 const issue = computed(() => props.project.alerts.find(a => a.area === selected.value?.name))
+const workshop = computed(() => props.project.id === 'wuhan' &&
+  snapshot.value.ranking.find(row => row.name === selected.value?.name))
 
 watch(() => props.project.id, () => {
   clear()
+  layer.value = 'load'
   main.value.scrollTop = 0
 })
 function clear() {
@@ -47,9 +60,9 @@ function ask(question) {
 <template>
   <section class="project-detail">
     <div class="project-main" ref="main">
-      <div class="dashboard">
+      <div class="dashboard" :class="{factory:project.id === 'wuhan'}">
         <header class="project-head">
-          <div class="heading"><h1>{{ project.name }}</h1><small>模拟数据</small></div>
+          <div class="heading"><h1>{{ project.name }}</h1><small>{{ project.id === 'wuhan' ? '模拟数据 · 18:00' : '模拟数据' }}</small></div>
           <div class="period" role="group" aria-label="统计周期">
             <button v-for="(name,id) in periods" :key="id" :aria-pressed="period === id"
               @click="session.period=id">{{ name }}</button>
@@ -69,7 +82,13 @@ function ask(question) {
 
         <div class="overview">
           <div class="visual">
-            <ProjectScene :project="project" :selected="selected?.id" @select="select"/>
+            <ProjectScene :project="project" :selected="selected?.id" :readings="readings" @select="select"/>
+            <label v-if="project.id === 'wuhan'" class="layer">
+              <select v-model="layer" aria-label="厂房显示指标">
+                <option v-for="(label,key) in layerOptions" :key="key" :value="key">{{ label }}</option>
+              </select>
+              <Icon name="chevronDown" :size="14"/>
+            </label>
             <button class="enlarge" aria-label="放大项目场景" @click="dialog.showModal()"><Icon name="expand" :size="17"/></button>
           </div>
           <section class="inspector" ref="inspector">
@@ -78,10 +97,16 @@ function ask(question) {
                 <h2>{{ selected.name }}</h2>
                 <button @click="clear"><Icon name="close" :size="15"/>返回概览</button>
               </div>
-              <strong>{{ selected.value }}</strong>
-              <p>{{ selected.detail }}</p>
-              <button v-if="issue" class="warning" @click="ask(selected.name + '有哪些告警？')">
+              <dl v-if="workshop" class="shop-data">
+                <div><dt>当前负荷</dt><dd>{{ selected.value }}</dd></div>
+                <div><dt>{{ periods[period] }}用电量</dt><dd>{{ workshop.value.toLocaleString('zh-CN') }} kWh</dd></div>
+                <div><dt>未完成工单</dt><dd>{{ selected.pending }} 单</dd></div>
+              </dl>
+              <strong v-else>{{ selected.value }}</strong>
+              <p v-if="selected.detail">{{ selected.detail }}</p>
+              <button v-if="issue" class="warning" :data-level="issue.level" @click="ask(selected.name + '有哪些告警？')">
                 <b><Icon name="warning" :size="15"/>{{ issue.title }}</b>
+                <small v-if="issue.time">{{ issue.level }} · {{ issue.status }} · {{ issue.time }}</small>
                 {{ issue.detail }}
                 <span>询问告警 <Icon name="arrowRight" :size="14"/></span>
               </button>
@@ -95,11 +120,12 @@ function ask(question) {
                   <h2>项目告警 <small>{{ project.alerts.length }}</small></h2>
                   <button @click="ask('当前项目有哪些告警？')">询问告警<Icon name="chevronRight" :size="14"/></button>
                 </div>
-                <button v-for="item in project.alerts" :key="item.title" class="alert"
+                <button v-for="item in project.alerts" :key="item.title" class="alert" :data-level="item.level"
                   @click="select(project.nodes.find(n => n.name === item.area))">
                   <span>
                     <b><Icon name="warning" :size="16"/>{{ item.area }} · {{ item.title }}</b>
                     <small>{{ item.detail }}</small>
+                    <small v-if="item.time" class="handling">{{ item.level }} · {{ item.status }}<time>{{ item.time }}</time></small>
                   </span>
                   <Icon name="chevronRight" :size="14"/>
                 </button>
@@ -115,6 +141,7 @@ function ask(question) {
         </div>
 
         <ProjectAnalysis :key="project.id" :project="project" :snapshot="snapshot" :period="period" @ask="ask"/>
+        <ProjectOperations v-if="project.orders" :project="project" @ask="ask"/>
       </div>
     </div>
     <template v-if="open">
@@ -127,10 +154,10 @@ function ask(question) {
       </aside>
     </template>
     <dialog ref="dialog" :aria-label="project.name + '场景大图'" @click.self="dialog.close()">
-      <header>{{ project.name }}
+      <header>{{ project.name }}{{ project.id === 'wuhan' ? ' · ' + layerOptions[layer] : '' }}
         <button aria-label="关闭场景大图" @click="dialog.close()"><Icon name="close" :size="20"/></button>
       </header>
-      <ProjectScene :project="project" :selected="selected?.id" @select="select"/>
+      <ProjectScene :project="project" :selected="selected?.id" :readings="readings" @select="select"/>
     </dialog>
   </section>
 </template>
@@ -166,7 +193,16 @@ h1 { font-size:22px }
 .project-kpis em { color:#52617c; font:500 13px Arial; letter-spacing:0 }
 .project-kpis small { color:#71809a; font-size:12px }
 .overview { display:grid; grid-template-columns:minmax(0,2.08fr) minmax(300px,1fr); gap:14px }
-.visual { position:relative; align-self:start; min-width:0 }
+.visual { position:relative; align-self:start; min-width:0; container:visual / inline-size }
+.layer { position:absolute; right:51px; bottom:13px }
+.layer select { display:block; appearance:none; height:30px; line-height:1; border:none; color:#354864; font-size:12px; background:white; border-radius:7px; padding:0 24px 0 10px; box-shadow:0 3px 12px #28447626; cursor:pointer }
+.layer svg { color:#546480; position:absolute; right:6px; top:50%; transform:translateY(-50%); pointer-events:none }
+.layer select:hover { background:#eef0ff; color:var(--accent) }
+@container visual (max-width:540px) {
+  .layer { right:36px; bottom:6px }
+  .layer select { height:25px; padding:0 20px 0 6px; font-size:11px }
+  .layer svg { right:3px }
+}
 .enlarge,.project-chat header button,dialog header button { width:30px; height:30px; display:grid; place-items:center; border-radius:8px; color:#546480 }
 .enlarge { position:absolute; bottom:13px; right:13px; background:#fff; box-shadow:0 3px 12px #28447626 }
 .enlarge:hover,.project-chat header button:hover,dialog header button:hover { background:#eef0ff; color:var(--accent) }
@@ -194,6 +230,22 @@ h2 small { padding:1px 6px; border-radius:6px; font-size:12px; background:#ffece
 .warning { text-align:left; font-size:13px; color:#973b49; background:#fff4f5; padding:11px 12px; border-radius:9px }
 .warning b { gap:6px; margin-bottom:4px; color:var(--danger) }
 .focus .question { margin-top:auto; color:var(--accent); background:#eef0ff }
+.factory .inspector { padding:13px 15px; gap:12px }
+.factory :is(.alerts,.prompts) { gap:6px }
+.factory :is(.alert,.question) { padding:6px 9px }
+.factory .alert span { flex:1 }
+.factory .alert small { margin-top:2px }
+.alert .handling { display:flex; justify-content:space-between; color:var(--danger); font-weight:500 }
+.handling time { color:#6e788f; font-weight:400 }
+.warning small { display:block; margin-bottom:5px; font-size:12px }
+[data-level="一般"]:is(.alert,.warning) { --danger:#aa5c05; color:#8c4f14; background:#fff7ea }
+[data-level="一般"]:is(.alert,.warning):hover { background:#fff0d5 }
+.alert[data-level="一般"] small { color:inherit }
+.shop-data { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0; line-height:1.5 }
+.shop-data dt { color:#60728d; font-size:12px }
+.shop-data dd { margin:0; font-size:15px; font-weight:600 }
+.shop-data div:first-child { grid-column:1/-1 }
+.shop-data div:first-child dd { color:var(--accent); font-size:22px }
 .project-chat { min-height:0; width:clamp(350px,26vw,410px); max-width:100%; display:flex; flex-direction:column; border-left:1px solid var(--line); background:#f7f8ff }
 .project-chat header,dialog header { background:white; padding:12px 16px; gap:8px; font-size:16px; font-weight:600; border-bottom:1px solid var(--line) }
 .project-chat header > svg { color:var(--accent) }
@@ -227,6 +279,17 @@ dialog :deep(.project-scene) { border-radius:0 }
   .project-kpis { gap:8px }
   .project-kpis i { width:auto; height:auto; background:none; top:12px }
 }
+@container board (min-width:671px) and (max-width:780px) {
+  .factory .project-kpis strong { font-size:clamp(18px,2.65cqw,20px) }
+  .factory .project-kpis em { font-size:12px }
+}
+@container board (min-width:590px) and (max-width:855px) {
+  .factory .focus { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:9px 22px }
+  .factory .focus .caption { grid-column:1/-1 }
+  .factory .focus .warning { grid-area:2/2/4/3 }
+  .factory .focus p { grid-column:1; font-size:13px }
+  .factory .focus .question { grid-column:1/-1 }
+}
 @container board (max-width:670px) {
   .project-kpis { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .heading { width:100% }
@@ -234,11 +297,15 @@ dialog :deep(.project-scene) { border-radius:0 }
   .dashboard { gap:12px }
 }
 @container board (max-width:540px) {
+  .factory .project-kpis strong { font-size:clamp(15px,4.65cqw,19px); overflow-wrap:anywhere }
+  .factory .project-kpis button { padding-inline:9px }
+  .factory h1 { font-size:17px }
   .inspector { flex-direction:column; gap:16px }
   .alerts,.prompts,.focus { width:100% }
   .heading { gap:7px }
   h1 { font-size:18px }
   .enlarge { width:25px; height:25px; right:6px; bottom:6px }
+  dialog header { font-size:14px; padding-inline:10px }
   .period button { min-width:40px; padding-inline:6px }
   .primary { padding-inline:10px }
   .project-kpis strong { font-size:19px }

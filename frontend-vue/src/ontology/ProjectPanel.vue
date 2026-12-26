@@ -23,7 +23,7 @@ watch(() => props.current, id => {
     <h3>{{ query ? '搜索结果' : '全部项目' }} <span>{{ found.length }}</span></h3>
     <button v-for="p in found" :key="p.id" :data-project="p.id" :aria-current="current === p.id ? 'true' : undefined"
       class="project" @click="emit('select',p)">
-      <span class="symbol"><Icon :name="p.id" :size="19"/></span>
+      <span class="symbol"><Icon :name="p.icon || p.id" :size="19"/></span>
       <span class="item"><strong>{{ p.name }}</strong><small>{{ p.type }}<i></i>{{ p.total }} 台设备</small></span>
     </button>
     <p v-if="!found.length">没有匹配的项目</p>
@@ -43,6 +43,7 @@ h3 span { font-size:11px; padding-inline:5px; border-radius:5px; background:#e9e
 .symbol { flex:none; display:grid; width:32px; height:32px; margin-top:2px; place-items:center; border:1px solid var(--line); border-radius:9px; background:white; color:#2189ab }
 [data-project=office] .symbol { color:#4a71dc }
 [data-project=grid] .symbol { color:#019778 }
+[data-project=wuhan] .symbol { color:#bb691e }
 [aria-current] { color:var(--accent); background:#eaedff }
 [aria-current] .symbol { color:var(--accent); border-color:#dce1ff }
 .item strong { display:block; line-height:1.45; font-size:13px; font-weight:550; text-wrap:balance }

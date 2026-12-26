@@ -2,18 +2,20 @@
 import Icon from './Icon.vue'
 import hospital from './scenes/hospital.webp'
 import office from './scenes/office.webp'
+import wuhan from './scenes/wuhan.webp'
 import solar from './equipment/solar.webp'
 import storage from './equipment/storage.webp'
 import diesel from './equipment/generator.webp'
 
-const props = defineProps({ project:Object, selected:String })
+const props = defineProps({ project:Object, selected:String, readings:Object })
 defineEmits(['select'])
-const art = { hospital, office }
+const art = { hospital, office, wuhan }
 const equipment = { solar, storage, diesel }
 // 相对原图的百分比坐标。在任意尺寸下保持原图宽高比，标记始终指向同一栋楼。
 const pins = {
   solar:[14,51], ward:[51,30], backup:[88,60], clinic:[51,66],
-  ac:[40,12], upper:[66,43], lower:[44,68]
+  ac:[40,12], upper:[66,43], lower:[44,68],
+  shop1:[26,68], shop2:[30,25], shop3:[73,25], shop4:[76,68]
 }
 const lines = {
   line:'M 18 29 H 31 Q 35 29 35 37 V 42 Q 35 50 39 50 H 50',
@@ -21,7 +23,7 @@ const lines = {
   diesel:'M 18 76 H 31 Q 35 76 35 68 V 58 Q 35 50 39 50 H 50',
   storage:'M 82 76 H 69 Q 65 76 65 68 V 58 Q 65 50 61 50 H 50'
 }
-const alarm = node => props.project.alerts.some(item => item.area === node.name)
+const alarm = node => props.project.alerts.find(item => item.area === node.name)
 </script>
 
 <template>
@@ -41,12 +43,15 @@ const alarm = node => props.project.alerts.some(item => item.area === node.name)
         <span><span class="label">{{ n.name }}<i v-if="alarm(n)" aria-label="有告警"></i></span><b>{{ n.value }}</b></span>
       </button>
     </div>
-    <div v-else class="campus">
+    <div v-else class="campus" :class="{factory:project.id === 'wuhan'}">
       <img :src="art[project.id]" :alt="project.name + '建筑场景示意'">
-      <button v-for="n in project.nodes" :key="n.id" class="pin" :class="{ alarm:alarm(n) }" :data-node="n.id"
+      <button v-for="n in project.nodes" :key="n.id" class="pin" :class="{ alarm:alarm(n) }" :data-level="alarm(n)?.level" :data-node="n.id"
         :style="{left:pins[n.id][0]+'%',top:pins[n.id][1]+'%'}"
         :aria-pressed="selected === n.id" @click="$emit('select',n)">
-        <span>{{ n.name }}<Icon name="chevronRight" :size="13"/></span><i></i>
+        <span>
+          <b>{{ n.name }}<small v-if="readings[n.name]">{{ readings[n.name] }}</small></b>
+          <Icon name="chevronRight" :size="13"/>
+        </span><i></i>
       </button>
     </div>
     <div class="online"><i></i>设备在线 <b>{{ project.online }} / {{ project.total }}</b> 台</div>
@@ -63,12 +68,17 @@ const alarm = node => props.project.alerts.some(item => item.area === node.name)
 .pin span { background:#fffffff5; padding:6px 7px 6px 10px; border-radius:7px; box-shadow:0 3px 12px #1d345337; color:var(--ink); transition:background .15s,color .15s }
 .pin span::before,.online i,.point i { content:''; width:7px; height:7px; border-radius:50%; background:var(--tone) }
 .pin svg { color:#63708b }
+.pin b { font-weight:inherit }
+.factory .pin { --stem:clamp(6px,2.35cqw,27px); --tone:#058a7b }
+.factory .pin span { gap:8px; padding:5px 8px 5px 11px; text-align:left }
+.factory .pin small { font-size:12px; font-weight:500; display:block }
+.factory .pin.alarm[data-level="一般"] { --tone:#bf7106 }
 .pin i { display:block; position:relative; width:2px; height:var(--stem); background:white; box-shadow:0 2px 4px #1529444d }
 .pin i::after { content:''; position:absolute; left:-4px; top:calc(100% - 5px); width:10px; height:10px; border-radius:50%; background:var(--tone); border:2px solid white; box-shadow:0 0 0 5px color-mix(in srgb,var(--tone) 30%,transparent),0 2px 6px #18305266 }
 .pin[data-node=ac] { flex-direction:column-reverse; translate:-50% 0 }
 .pin[data-node=ac] i::after { top:-5px }
 .pin[data-node=solar],.pin[data-node=backup] { --tone:#079677 }
-.pin.alarm { --tone:var(--danger) }
+.campus .pin.alarm { --tone:var(--danger) }
 .pin:is(:hover,[aria-pressed=true]) span { color:#fff; background:var(--tone) }
 .pin:is(:hover,[aria-pressed=true]) span::before { background:white }
 .pin:is(:hover,[aria-pressed=true]) svg { color:inherit }
@@ -99,6 +109,9 @@ const alarm = node => props.project.alerts.some(item => item.area === node.name)
 @container scene (max-width:540px) {
   .pin span { padding:4px 6px; font-size:11px; gap:3px }
   .pin span::before,.pin span svg { display:none }
+  .factory .pin span { padding:3px 6px; gap:5px }
+  .factory .pin span::before { display:block }
+  .factory .pin small { font-size:11px }
   .online { bottom:6px; left:8px; font-size:11px; padding:3px 6px }
   .network { aspect-ratio:1.45 }
   .network + .online { top:6px; right:5px }
@@ -106,6 +119,12 @@ const alarm = node => props.project.alerts.some(item => item.area === node.name)
   .point { width:26%; gap:1px; padding:5px 1px; flex-direction:column; text-align:center; font-size:11px; border-radius:9px }
   .point b { font-size:12px }
   .point img,.point svg { height:26px; width:26px }
+}
+@container scene (max-width:410px) {
+  .factory .pin { --stem:5px; transform:translateY(3px) }
+  .factory .pin span { line-height:1.15; padding:2px 5px }
+  .factory .pin small { font-size:10px }
+  .factory + .online { font-size:10px; gap:3px }
 }
 @container scene (max-width:330px) {
   .network { aspect-ratio:1.24 }

@@ -6,8 +6,8 @@ const props = defineProps({ project:Object, snapshot:Object, period:String })
 const emit = defineEmits(['ask'])
 const metric = ref(0)
 const series = computed(() => props.snapshot.series[metric.value])
-const periods = computed(() => ({ day:['今日','昨日'], month:['本月','上月'], year:['本年','上年'] })[props.period])
-const rankingTitle = computed(() => ({ hospital:'区域用电排名', office:'楼层用电排名', grid:'供电来源占比' })[props.project.id])
+const periods = computed(() => [({ day:'今日', month:'本月', year:'本年' })[props.period], props.snapshot.before])
+const rankingTitle = computed(() => ({ hospital:'区域用电排名', office:'楼层用电排名', grid:'供电来源占比', wuhan:'厂房用电排名' })[props.project.id])
 const total = computed(() => props.snapshot.ranking.reduce((sum, row) => sum + row.value, 0))
 const format = new Intl.NumberFormat('zh-CN').format
 function question(name) {

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { projectList, projectSnapshot, projectAnswer } from '../src/ontology/projects.js'
 
-const [hospital, office, grid] = projectList
+const [hospital, office, grid, wuhan] = projectList
 const sum = values => values.reduce((a, b) => a + b, 0)
 const format = value => value.toLocaleString('zh-CN')
 const ask = (project, question, period = 'day') => projectAnswer(project, period, question).text
 
-test('三个项目的区域、节点问题与告警相互对应', () => {
-  assert.deepEqual(projectList.map(p => p.id), ['hospital', 'office', 'grid'])
+test('四个项目的区域、节点问题与告警相互对应', () => {
+  assert.deepEqual(projectList.map(p => p.id), ['hospital', 'office', 'grid', 'wuhan'])
   for (const project of projectList) {
     const names = project.nodes.map(node => node.name)
     for (const node of project.nodes) {
@@ -26,13 +26,13 @@ test('三个项目的区域、节点问题与告警相互对应', () => {
 })
 
 for (const project of projectList) {
-  for (const [period, scope, count] of [['day', '今日', 24], ['month', '本月', 30], ['year', '本年', 12]]) {
+  for (const [period, scope, count] of [['day', '今日', project === wuhan ? 18 : 24], ['month', '本月', 30], ['year', '本年', 12]]) {
     test(project.name + scope + '的指标、趋势、排名和问答数值一致', () => {
       const snapshot = projectSnapshot(project, period)
       const { metrics, series, labels, ranking, prompts } = snapshot
       assert.equal(metrics.length, 4)
       assert.match(metrics[3].note, /当前/)
-      assert.ok(ask(project, '当前' + metrics[3].label + '是多少？', period).includes(metrics[3].value + '%'))
+      assert.ok(ask(project, '当前' + metrics[3].label + '是多少？', period).includes(metrics[3].value + (metrics[3].unit === '%' ? '%' : ' ' + metrics[3].unit)))
       assert.equal(series.length, 3)
       assert.equal(new Set(labels).size, count)
       for (const [i, row] of series.entries()) {
@@ -145,4 +145,45 @@ test('项目隔离，未提供的日期、主题和控制操作不返回模拟�
   }
   assert.match(ask(office, '本月用电量同比如何？'), /未提供/)
   assert.match(ask(hospital, '昨天的告警'), /未提供/)
+})
+
+test('武汉基地 18 时累计量、厂房排名和设备、工单统计可相互核对', () => {
+  const { metrics, labels, ranking } = projectSnapshot(wuhan)
+  assert.deepEqual(metrics.map(m => [m.value, m.unit]), [['170,546','kWh'],['3,795','m³'],['5,792','m³'],['12.01','MW']])
+  assert.deepEqual(metrics.slice(0, 3).map(m => m.note), ['较昨日同期 -3.05%','较昨日同期 +5.27%','较昨日同期 +5.31%'])
+  assert.equal(labels.at(-1), '17:00')
+  assert.deepEqual(ranking.map(row => row.value), [58467,43282,39054,29743])
+  assert.equal(sum(wuhan.nodes.map(n => n.power)), 12011)
+  assert.equal(sum(Object.values(wuhan.states)), 495)
+  assert.equal(sum(wuhan.nodes.map(n => n.pending)), wuhan.orderTotal - wuhan.orderDone)
+  assert.equal(wuhan.completion, '88.3%')
+  assert.match(ask(wuhan, '当前设备运行情况如何？'), /495.*428.*65.*2.*0 台离线/s)
+  assert.match(ask(wuhan, '当前运维工单完成情况如何？'), /60.*53.*7.*88\.3%.*巡检.*31.*33.*维修.*7.*8.*保养.*15.*19/s)
+  assert.match(ask(wuhan, '巡检工单完成了多少？'), /巡检.*31.*33/)
+  assert.match(ask(wuhan, '哪栋厂房负荷最高？'), /1号厂房.*4,162 kW/)
+  assert.match(ask(wuhan, '今天水电气多少？'), /170,546 kWh.*3,795 m³.*5,792 m³/s)
+  assert.match(ask(wuhan, '一号厂房今日用电量'), /58,467 kWh/)
+  assert.match(ask(wuhan, '哪一栋厂房用电最高？'), /1号厂房.*58,467 kWh/)
+  assert.match(ask(wuhan, '本月天然气用量趋势'), /m³.*最高点/s)
+  const followup = projectAnswer(wuhan, 'year', '那昨天呢', '武汉基地用水量是多少？')
+  assert.match(followup.text, /昨日同期.*3,605 m³/s)
+})
+
+test('厂房问题按范围查询，告警保留级别、实测值、上限、时间和处置状态', () => {
+  assert.match(ask(wuhan, '园区有几栋厂房？'),/4 栋厂房/)
+  assert.match(ask(wuhan, '哪些厂房有故障？'),/1号厂房.*3号厂房/s)
+  assert.match(ask(wuhan, '各厂房未完成工单有多少？'),/1号厂房 2 单.*2号厂房 1 单.*3号厂房 3 单.*4号厂房 1 单/s)
+  assert.match(ask(wuhan, '1号厂房用电量比昨天如何？'),/未提供/)
+  assert.match(ask(wuhan, '哪些厂房有告警？'), /1号厂房.*3号厂房/s)
+  assert.match(ask(wuhan, '一号厂房告警'), /紧急.*10\.0 ℃.*7\.5 ℃.*17:58:07.*待确认/s)
+  assert.match(ask(wuhan, '3号厂房电导率多少？'), /一般.*10\.7 μS\/cm.*10\.0 μS\/cm.*17:25:07.*处理中/s)
+  assert.doesNotMatch(ask(wuhan, '待确认的告警'), /3号厂房/)
+  assert.match(ask(wuhan, '2号厂房有哪些告警？'), /0 条告警/)
+  assert.match(ask(wuhan, '1号厂房运行情况如何？'), /4,162 kW.*58,467 kWh.*2 单.*冷冻水/s)
+  assert.match(ask(wuhan, '3号厂房还有多少未完成工单？'), /3 单/)
+  for (const q of ['1号厂房的用水量','3号厂房燃气用量','5号厂房用电量','15号厂房用电量','用水费用','2号厂房的用电趋势','武汉基地光伏发电量']) {
+    assert.match(ask(wuhan, q), /未提供/, q)
+  }
+  assert.match(ask(wuhan, '五莲县医院的用电量'), /切换/)
+  assert.match(ask(office, '武汉基地的用电量'), /切换/)
 })

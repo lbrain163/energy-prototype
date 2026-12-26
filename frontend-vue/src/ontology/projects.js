@@ -1,7 +1,9 @@
+import { wuhan, wuhanSample, wuhanProfiles, factoryAnswer, normalizeWorkshop } from './wuhan.js'
+
 // 仅用于本地演示。瞬时功率以 kW 计，储能放电为正。
 const sum = values => values.reduce((total, value) => total + value, 0)
 const format = value => value.toLocaleString('zh-CN')
-const percent = (part, total) => (100 * part / total).toFixed(1)
+const percent = (part, total, digits = 1) => (100 * part / total).toFixed(digits)
 const sources = { line: 320, solar: 186, storage: 56, diesel: 0 }
 const soc = 76
 const price = 0.82
@@ -40,7 +42,8 @@ export const projectList = [
       node('diesel', '油机', sources.diesel, '油机待机。当前负荷由市电、光伏和储能承担。', '油机为什么没有出力？'),
       node('load', '负荷', sum(Object.values(sources)), '负荷由三路电源共同供应。重要回路供电正常。', '当前负荷有多大？')
     ]
-  }
+  },
+  wuhan
 ]
 
 const periods = {
@@ -51,6 +54,7 @@ const periods = {
 
 // 每组依次为本期、上期累计电量。光伏为自用电量，办公空调已计入楼层用电。
 const samples = {
+  wuhan: wuhanSample,
   hospital: {
     usage: { day: [12480, 12096], month: [362750, 376180], year: [4263960, 4382500] },
     solar: { day: [568, 604], month: [15480, 16950], year: [183500, 175240] },
@@ -84,6 +88,7 @@ function distribute(total, weights) {
 }
 
 const profiles = {
+  ...wuhanProfiles,
   hospital: {
     day: [32,31,30,29,30,32,38,53,66,72,71,67,55,54,63,69,68,62,56,54,52,47,40,35],
     year: [95,88,92,89,98,110,121,119,104,93,90,101], weekend: 0.87
@@ -112,7 +117,7 @@ const profiles = {
 
 function curve(kind, period, total, offset) {
   const profile = profiles[kind]
-  const weights = Array.from({ length: periods[period].count }, (_, i) => {
+  const weights = Array.from({ length: profile[period]?.length ?? periods[period].count }, (_, i) => {
     const weekend = (i + offset) % 7 >= 5
     const base = period === 'month' ? (weekend ? profile.weekend : 1) : profile[period][i]
     if (period === 'day' && offset) return base * (1 + 0.12 * Math.cos(i * 0.63))
@@ -124,11 +129,12 @@ function curve(kind, period, total, offset) {
 
 function projectSeries(id, period) {
   const data = samples[id]
-  function energy(label, kind, totals) {
+  function energy(label, kind, totals, unit = 'kWh') {
     const [current, previous] = totals[period]
-    return { label, unit: 'kWh', values: curve(kind, period, current, 0), previous: curve(kind, period, previous, 3) }
+    return { label, unit, values: curve(kind, period, current, 0), previous: curve(kind, period, previous, 3) }
   }
   const usage = energy('用电量', id, data.usage)
+  if (id === 'wuhan') return [usage, energy('用水量', 'water', data.water, 'm³'), energy('天然气用量', 'gas', data.gas, 'm³')]
   const solar = data.solar && energy('光伏发电量', 'solar', data.solar)
   if (id === 'grid') return [usage, solar, energy('储能放电量', 'storage', data.storage)]
 
@@ -154,23 +160,24 @@ function rankAreas(id, period, series) {
 
 export function projectSnapshot(project, period = 'day') {
   const { id, online, total } = project
-  const { before, count, label } = periods[period]
-  const labels = Array.from({ length: count }, (_, i) => label(i))
   const series = projectSeries(id, period)
+  const before = id === 'wuhan' && period === 'day' ? '昨日同期' : periods[period].before
+  const labels = series[0].values.map((_, i) => periods[period].label(i))
   const metrics = series.map(({ label, unit, values, previous }) => {
     const value = sum(values)
     const baseline = sum(previous)
     const diff = value - baseline
-    const note = '较' + before + (diff > 0 ? ' +' : ' ') + percent(diff, baseline) + '%'
+    const note = '较' + before + (diff > 0 ? ' +' : ' ') + percent(diff, baseline, id === 'wuhan' ? 2 : 1) + '%'
     return { label, value: format(value), unit, note }
   })
-  metrics.push(id === 'grid'
+  if (id === 'wuhan') metrics.push({ label: '用电负荷', value: (project.loadKw / 1000).toFixed(2), unit: 'MW', note: '当前 · 18:00' })
+  else metrics.push(id === 'grid'
     ? { label: '荷电状态', value: String(soc), unit: '%', note: '当前放电中' }
     : { label: '设备在线率', value: percent(online, total), unit: '%', note: '当前 ' + online + '/' + total + ' 台' })
-  return { metrics, series, labels, ranking: rankAreas(id, period, series), prompts: samples[id].prompts }
+  return { metrics, series, labels, before, ranking: rankAreas(id, period, series), prompts: samples[id].prompts }
 }
 
-const projectNames = { hospital: /五莲|医院/, office: /南岸|分公司/, grid: /雅下|微电网|微网/ }
+const projectNames = { hospital: /五莲|医院/, office: /南岸|分公司/, grid: /雅下|微电网|微网/, wuhan: /武汉|智慧厂务|厂房|车间/ }
 const nodeNames = {
   clinic: /门诊/, ward: /住院|病房/, solar: /光伏|太阳能/, backup: /备电|备用|应急|保障|保电/,
   ac: /空调|暖通/, upper: /六层/, lower: /一层|大厅/,
@@ -197,12 +204,13 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
   const time = question.replace(/\s/g, '')
   const inherit = periodOnly.test(time) && previousQuestion
   const topic = inherit || question
-  const text = topic.replace(/\s/g, '').replace('哪一层', '哪层').replace(/([1-6一二三四五六])[楼层]/g,
+  const normalized = topic.replace(/\s/g, '')
+  const text = id === 'wuhan' ? normalizeWorkshop(normalized) : normalized.replace('哪一层', '哪层').replace(/([1-6一二三四五六])[楼层]/g,
     (_, floor) => ('一二三四五六'[Number(floor) - 1] || floor) + '层')
   const other = projectList.find(item => item.id !== id && projectNames[item.id].test(text))
   const selected = requestedPeriod(time, period)
-  const { name: scope, before } = periods[selected]
-  const { metrics, series, ranking, labels, prompts } = projectSnapshot(project, selected)
+  const { name: scope } = periods[selected]
+  const { metrics, series, ranking, labels, prompts, before } = projectSnapshot(project, selected)
   const reply = (body, range = scope, remember = true) => ({
     text: name + ' · ' + range + '\n' + body,
     followups: prompts.filter(prompt => prompt !== question),
@@ -216,7 +224,11 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
 
   const past = /昨天|昨日|上个?月|去年|上年|上期|上一?周期/.test(time)
   const current = body => past ? reply('样例未提供历史状态。' + body, '当前') : reply(body, '当前')
-  const point = nodes.find(item => nodeNames[item.id].test(text))
+  if (id === 'wuhan') {
+    const answer = factoryAnswer(text, { current, unsupported, scope, ranking })
+    if (answer) return answer
+  }
+  const point = nodes.find(item => nodeNames[item.id]?.test(text))
   const area = ranking.find(item => text.includes(item.name) || item.name === point?.name ||
     (id === 'office' && text.includes(item.name.slice(0, 2))))
   const floor = text.match(/[0-9一二三四五六七八九十]+[楼层]/)?.[0]
@@ -239,7 +251,13 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
 
   const previous = past && !/比|较|变化|增|降|和|与/.test(time.replace('占比', ''))
   const cost = /电费|费用|支出|花费|电价|成本|多少钱/.test(text)
-  const energy = /电量|发电|用电|耗电|能耗|用了多少电|多少度|放了多少电|发了多少电|用能/.test(text)
+  if (id === 'wuhan' && !area && !cost && /水电气|电水气|用能概况|各项能耗|用水.*用气|用水.*天然气/.test(text)) {
+    return reply(series.map((row, i) => previous
+      ? row.label + ' ' + format(sum(row.previous)) + ' ' + row.unit
+      : row.label + ' ' + metrics[i].value + ' ' + row.unit + '，' + metrics[i].note).join('\n'), previous ? before : scope)
+  }
+  const utility = /用水|水量|用了多少水/.test(text) ? '用水量' : /天然气|燃气|气量|用气|用了多少气/.test(text) ? '天然气用量' : null
+  const energy = utility || /电量|发电|用电|耗电|能耗|用了多少电|多少度|放了多少电|发了多少电|用能/.test(text)
   const trend = /趋势|高峰|峰值|变化|低谷|时段|几点|何时|什么时候/.test(text)
   const breakdown = /排行|排名|分布|分区|楼层|占比|哪层|供电来源/.test(text) || (energy && !trend && /最[高低多少]/.test(text))
   const instant = /功率|出力|运行|实时|状态|保障|剩余|储能电量|还剩/.test(text) ||
@@ -251,7 +269,9 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
   }
   if (point?.id === 'backup' || (!point && /发电|放电|充电/.test(text))) return unsupported()
 
-  const index = cost ? series.findIndex(row => row.unit === '元') : { solar: 1, storage: 2, ac: 2 }[point?.id] ?? 0
+  if (utility && (point || area || breakdown || /厂房|车间/.test(text))) return unsupported()
+  const index = utility ? series.findIndex(row => row.label === utility)
+    : cost ? series.findIndex(row => row.unit === '元') : { solar: 1, storage: 2, ac: 2 }[point?.id] ?? 0
   if (index < 0 || (cost && (point || area))) return unsupported()
   if (index === 0 && (area || breakdown)) {
     if (previous) return unsupported()
