@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
 
 <style>
 .energy-ai {
-  --accent:#5455e7; --line:#e6eaf2; --muted:#758198; --ink:#18243e; --wash:#eff0ff;
+  --accent:#5455e7; --line:#e6eaf2; --muted:#758198; --ink:#18243e; --wash:#eff0ff; --danger:#d51f35;
   --bar:66px; --rail:76px; --pane:248px;
   display:grid; grid-template-rows:var(--bar) minmax(0,1fr);
   grid-template-columns:var(--rail) var(--pane) minmax(0,1fr); height:100vh; height:100dvh;

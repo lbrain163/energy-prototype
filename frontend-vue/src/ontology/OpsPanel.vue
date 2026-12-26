@@ -46,7 +46,7 @@ function focusAlarm(id) {
 .ops-panel [aria-current] span { color:inherit }
 .ops-panel h3 { border-top:1px solid var(--line,#e6eaf2); margin:17px 0 5px; padding:18px 10px 4px; font-size:12px; font-weight:500; color:var(--muted,#758198) }
 .ops-panel .pending { padding:9px 10px; font-size:13px; gap:8px }
-.pending i { flex:none; width:6px; height:6px; border-radius:50%; background:#ef834c; align-self:flex-start; margin-top:6px }
+.pending i { flex:none; width:6px; height:6px; border-radius:50%; background:var(--danger); align-self:flex-start; margin-top:6px }
 .pending div { flex:1 }
 .pending small, .ops-panel p { display:block; font-weight:400; color:var(--muted,#758198); font-size:12px; margin:4px 0 0 }
 .ops-panel p { display:flex; gap:6px }

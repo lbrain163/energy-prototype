@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
+import DeviceVisual from './DeviceVisual.vue'
 import {
   DEVICES, PROJECTS, SITES, ALARMS, WORK_ORDERS, DEVICE_COMMANDS,
   deviceStatus, basicInfo, signalRows, answerQuestion
@@ -15,6 +16,7 @@ const status = computed(() => deviceStatus(props.energy, device.value))
 const ready = computed(() => props.energy.onboarded.has(device.value.id))
 const connected = computed(() => ready.value && device.value.online)
 const signals = computed(() => signalRows(props.energy, device.value.id))
+const anomalies = computed(() => signals.value.filter(row => row.abnormal))
 const info = computed(() => basicInfo(props.energy, device.value))
 const events = computed(() => ALARMS.filter(a => a.deviceCode === device.value.id))
 const commands = computed(() => DEVICE_COMMANDS[device.value.type] || [])
@@ -49,7 +51,7 @@ function exportSample() {
   const sample = {
     ...device.value, attributes: props.energy.extraAttrs[device.value.type] || [], basicInfo: info.value,
     metrics: connected.value ? props.energy.metrics[device.value.id] : null,
-    signals: signals.value.map(({key,name,type,value,unit}) => ({key,name,type,value,unit}))
+    signals: signals.value.map(({key,name,type,value,unit,range,abnormal}) => ({key,name,type,value,unit,range,abnormal}))
   }
   const link = document.createElement('a')
   link.download = device.value.id + '.json'
@@ -65,29 +67,42 @@ function exportSample() {
       <Icon name="folder" :size="15"/>{{ project.name }}<Icon name="chevronRight" :size="13"/>
       {{ site.name }}<Icon name="chevronRight" :size="13"/>{{ device.id }}
     </div>
-    <header>
-      <div class="title">
-        <div class="symbol"><Icon name="devices" :size="24"/></div>
-        <h1>{{ device.name }}</h1>
-        <span class="state" :data-status="status">{{ status }}</span>
-        <span class="muted">{{ ready ? '已接入' : '待接入' }}</span>
+    <section class="overview" aria-label="设备概览">
+      <DeviceVisual :device="device" :status="status" :connected="connected"/>
+      <div class="summary">
+        <header>
+          <div class="title">
+            <h1>{{ device.name }}</h1>
+            <span class="state" :data-status="status">{{ status }}</span>
+            <span class="muted">{{ ready ? '已接入' : '待接入' }}</span>
+          </div>
+          <div class="actions">
+            <button class="btn" @click="emit('ops', device.id)"><Icon name="ops" :size="15"/>查看运维</button>
+            <button class="btn primary" @click="chat()"><Icon name="chat" :size="15"/>去会话询问</button>
+          </div>
+        </header>
+        <div class="meta">
+          <div>设备类型<strong>{{ device.typeName }}</strong></div>
+          <div>协议驱动<strong>{{ device.protocol }}</strong></div>
+          <div>通信地址<strong>{{ device.connection.host }}:{{ device.connection.port }}</strong></div>
+          <div>从站地址<strong>{{ device.connection.addr }}</strong></div>
+        </div>
+        <div v-if="!device.online" class="hint">设备离线，暂无实时信号量读数。</div>
+        <div v-else-if="!ready" class="hint">
+          设备尚未接入，信号量未上报。
+          <button @click="chat('接入 ' + device.id)">去会话接入 <Icon name="arrowRight" :size="14"/></button>
+        </div>
+        <div v-for="row in anomalies" :key="row.key" class="anomaly">
+          <div class="alarm-type">
+            <Icon name="warning" :size="21"/>
+            <div>异常信号量<strong>{{ row.name }}{{ row.high ? '偏高' : '偏低' }}</strong></div>
+          </div>
+          <div>当前值（模拟）<strong class="reading">{{ row.display }}</strong></div>
+          <div>正常范围<strong>{{ row.range }}</strong></div>
+          <div>{{ row.high ? '超出上限' : '低于下限' }}<strong>{{ row.difference }} {{ row.unit }}</strong></div>
+        </div>
       </div>
-      <div class="actions">
-        <button class="btn" @click="emit('ops', device.id)"><Icon name="ops" :size="15"/>查看运维</button>
-        <button class="btn primary" @click="chat()"><Icon name="chat" :size="15"/>去会话询问</button>
-      </div>
-    </header>
-    <div v-if="!device.online" class="hint">设备离线，暂无实时信号量读数。</div>
-    <div v-else-if="!ready" class="hint">
-      设备尚未接入，信号量未上报。
-      <button @click="chat('接入 ' + device.id)">去会话接入 <Icon name="arrowRight" :size="14"/></button>
-    </div>
-    <div class="meta">
-      <div>设备类型<strong>{{ device.typeName }}</strong></div>
-      <div>协议驱动<strong>{{ device.protocol }}</strong></div>
-      <div>通信地址<strong>{{ device.connection.host }}:{{ device.connection.port }}</strong></div>
-      <div>从站地址<strong>{{ device.connection.addr }}</strong></div>
-    </div>
+    </section>
     <nav aria-label="设备详情">
       <button v-for="[name, count] in tabs" :key="name" :aria-pressed="tab === name" @click="tab = name; note = ''">
         {{ name }}<small v-if="count != null">{{ count }}</small>
@@ -97,17 +112,18 @@ function exportSample() {
     <template v-if="tab === '信号量'">
       <div class="tools">
         <label class="search"><Icon name="search" :size="16"/><input v-model="query" type="search" placeholder="搜索信号量名称、编码或类型" aria-label="搜索信号量名称、编码或类型"></label>
-        <span v-if="connected" class="sync"><Icon name="activity" :size="16"/>每 2 秒刷新</span>
+        <span v-if="connected" class="sync"><Icon name="activity" :size="16"/>模拟数据 · 每 2 秒刷新</span>
       </div>
       <div class="signal-table">
         <table aria-label="设备信号量">
-          <thead><tr><th>信号量名称</th><th>信号类型</th><th>当前值</th><th>单位</th><th>通信质量</th><th>更新时间</th><th>操作</th></tr></thead>
+          <thead><tr><th>信号量名称</th><th>信号类型</th><th>当前值</th><th>单位</th><th>正常范围</th><th>通信质量</th><th>更新时间</th><th>操作</th></tr></thead>
           <tbody>
-            <tr v-for="row in filtered" :key="row.key">
-              <td>{{ row.name }}<small>{{ row.key }}</small></td>
+            <tr v-for="row in filtered" :key="row.key" :data-abnormal="row.abnormal">
+              <td>{{ row.name }}<span v-if="row.abnormal" class="direction">{{ row.high ? '偏高' : '偏低' }}</span><small>{{ row.key }}</small></td>
               <td class="muted">遥测 · {{ row.type }}</td>
               <td><b v-if="row.value !== null">{{ row.value }}</b><span v-else class="muted">未上报</span></td>
               <td>{{ row.unit }}</td>
+              <td>{{ row.range || '—' }}</td>
               <td>
                 <span v-if="row.value !== null" class="state" data-status="在线">良好</span>
                 <span v-else class="muted">{{ device.online ? '—' : '离线' }}</span>
@@ -118,7 +134,7 @@ function exportSample() {
                 <span v-else class="muted">—</span>
               </td>
             </tr>
-            <tr v-if="!filtered.length"><td colspan="7" class="empty">没有匹配的信号量</td></tr>
+            <tr v-if="!filtered.length"><td colspan="8" class="empty">没有匹配的信号量</td></tr>
           </tbody>
         </table>
       </div>
@@ -154,7 +170,7 @@ function exportSample() {
       <div v-for="event in events" :key="event.id" class="entry">
         <Icon name="activity" :size="18"/>
         <div>
-          <b>{{ event.name }}</b> · {{ event.value }}
+          <b>{{ event.name }}</b> · 触发时{{ event.variable }} {{ event.value }}
           <small>{{ event.id }} · {{ event.occurTime }} · {{ event.severity }} · 工单 {{ energy.links[device.id] || WORK_ORDERS.find(o => o.alarmId === event.id)?.id || '暂无' }}</small>
         </div>
         <span>{{ energy.alarmStatus[event.id] }}</span>
@@ -172,30 +188,41 @@ function exportSample() {
 </template>
 
 <style scoped>
-.device-detail { padding:clamp(18px,3vw,40px); font-size:13px; color:#18243e; font-variant-numeric:tabular-nums; --edge:var(--line,#e6eaf2); --ink:var(--accent,#5455e7) }
+.device-detail { container-type:inline-size; padding:clamp(18px,2.5vw,36px); font-size:13px; color:#18243e; font-variant-numeric:tabular-nums; --edge:var(--line,#e6eaf2); --ink:var(--accent,#5455e7) }
 button { cursor:pointer }
 .path,.muted,small,.meta,.search { color:var(--muted,#758198) }
 .path,header,.title,.actions,.btn,.hint,.hint button,nav,nav button,.tools,.search,.entry,.state { display:flex; align-items:center; gap:8px }
 .path,header,.title,.tools,.hint,.actions,.entry { flex-wrap:wrap }
 .path { font-size:12px }
-header,.tools { justify-content:space-between; gap:14px; margin:20px 0 }
-.symbol { display:grid; place-items:center; background:#eeefff; color:var(--ink); width:42px; height:42px; border-radius:12px }
-h1 { font-size:24px; line-height:1.35; margin:0 4px; font-weight:650; letter-spacing:-.4px }
+.overview { display:grid; grid-template-columns:23% minmax(0,1fr); gap:24px; margin:17px 0 8px; padding:16px; background:white; border:1px solid var(--edge); border-radius:16px; box-shadow:0 3px 10px #19316004 }
+.summary { display:grid; gap:18px; align-content:space-between; padding:4px 6px 4px 0 }
+.summary:not(:has(.anomaly,.hint)) { align-content:center; gap:30px }
+header,.tools { justify-content:space-between; gap:12px }
+.tools { margin:18px 0 }
+header .state { font-weight:600; font-size:12px; padding:3px 9px; border-radius:6px; background:#f0f3f8 }
+header .state[data-status="在线"] { background:#e3f9f1 }
+header .state[data-status="异常"] { color:var(--danger); background:#ffe7e9 }
+.anomaly { display:grid; align-items:center; grid-template-columns:1.25fr 1fr 1.25fr 1fr; padding:11px 0; color:#83535c; background:#fff5f5; border:1px solid #ffd5d9; border-radius:10px; font-size:12px }
+.anomaly > div { padding:0 clamp(8px,1.6cqw,24px) }
+.anomaly > div + div { border-left:1px solid #f6d9dd }
+.anomaly strong { display:block; font-weight:600; font-size:15px; line-height:23px; margin-top:2px; color:#392e3a; white-space:nowrap }
+.anomaly .reading { font-size:19px; color:var(--danger) }
+.alarm-type { display:flex; align-items:center; gap:10px }
+.alarm-type svg,.alarm-type strong,.anomaly > div:last-child strong { color:var(--danger) }
+h1 { font-size:23px; line-height:1.35; margin:0 2px 0 0; font-weight:650; letter-spacing:-.4px }
 .state { display:inline-flex; gap:5px; color:#7a859a }
 .state::before { content:''; width:6px; height:6px; background:currentColor; border-radius:50% }
 .state[data-status="在线"] { color:#128661 }
-.state[data-status="异常"] { color:#d86d25 }
 .btn,.search { padding:0 12px; height:34px; background:white; border:1px solid var(--edge); border-radius:8px }
 .btn:hover,.search:focus-within { border-color:var(--ink) }
 .btn.primary { background:var(--ink); color:white; border-color:var(--ink) }
 .btn.primary:hover { filter:brightness(.94) }
 .btn.danger { color:#ba424c }
-.hint { padding:10px 14px; margin-bottom:16px; background:#f3f5ff; border-radius:8px }
+.hint { padding:10px 14px; background:#f3f5ff; border-radius:8px }
 .link,.hint button { color:var(--ink); font-weight:500 }
 .link:hover,.hint button:hover { text-decoration:underline }
-.meta { display:grid; grid-template-columns:1fr 1fr 1.35fr .8fr; padding:17px 0; background:#f7f9fc; border-radius:10px; font-size:12px; row-gap:16px }
-.meta div { padding:0 18px; border-left:1px solid var(--edge) }
-.meta div:first-child { border:none }
+.meta { display:grid; grid-template-columns:1fr 1.15fr 1.5fr .8fr; font-size:12px; row-gap:12px }
+.meta div + div { padding-left:2cqw; border-left:1px solid var(--edge) }
 .meta strong { display:block; color:#24304a; margin-top:5px; font-weight:550; font-size:14px; overflow-wrap:anywhere }
 nav { gap:26px; margin-top:14px; border-bottom:1px solid var(--edge); overflow:auto }
 nav button { white-space:nowrap; font-size:14px; padding:15px 0 13px; border-bottom:2px solid transparent }
@@ -213,6 +240,10 @@ td { border-top:1px solid var(--edge) }
 td:first-child { font-weight:500 }
 td:last-child,th:last-child { text-align:right }
 tr:hover td { background:#fafbff }
+tr[data-abnormal="true"] td { background:#fff6f6 }
+tr[data-abnormal="true"] :is(td:first-child,td:nth-child(3),td:nth-child(4)) { color:var(--danger) }
+.direction { display:inline-block; padding:0 5px; margin-left:7px; background:#ffe4e7; font-size:11px; border-radius:4px }
+td b { font-size:15px }
 td small,.entry small { display:block; margin-top:3px; font-size:12px }
 b { font-weight:600 }
 .basic-info { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; border:1px solid var(--edge); border-radius:10px; margin:20px 0; overflow:hidden; background:white }
@@ -223,21 +254,46 @@ b { font-weight:600 }
 .entry div { flex:1; min-width:150px }
 .entry svg { color:var(--ink) }
 td.empty,.empty { text-align:center; padding:44px 0; color:var(--muted,#758198) }
-@media (max-width:1050px) {
-  .meta { grid-template-columns:repeat(2,1fr) }
-  .meta div:nth-child(odd) { border:none }
-  td,th { padding:10px }
-}
-@media (max-width:600px) {
+@container (max-width:920px) {
+  .overview { grid-template-columns:21% minmax(0,1fr); gap:16px; padding:12px }
+  .summary { padding-right:0 }
   h1 { font-size:20px }
-  nav { gap:16px }
-  .sync { display:none }
+  .btn { padding:0 8px; gap:5px }
+  td,th { padding:10px 8px }
+  .alarm-type { gap:5px }
+  .anomaly strong { font-size:14px }
+  .anomaly .reading { font-size:17px }
+}
+@container (max-width:780px) {
+  .overview { grid-template-columns:170px 1fr }
+  .summary { display:contents }
+  .overview :deep(.device-visual) { grid-row:span 2; min-height:140px }
+  .anomaly,.hint { grid-column:1/-1 }
+  .meta { grid-template-columns:repeat(2,1fr) }
+  .meta div:nth-child(odd) { padding-left:0; border:none }
+  .meta strong { margin-top:2px; font-size:13px }
+  .title { gap:6px }
+  .signal-table th:first-child,.signal-table td:first-child { position:sticky; left:0; background:white }
+  .signal-table tr[data-abnormal="true"] td:first-child { background:#fff6f6 }
+  .signal-table td.empty { position:static }
+}
+@container (max-width:555px) {
+  .overview { grid-template-columns:32% 1fr; gap:14px 10px }
+  .overview :deep(.device-visual) { grid-row:auto; min-height:118px }
+  header { gap:8px }
+  h1 { width:100%; font-size:17px }
+  .actions { gap:6px }
+  .actions .btn { padding:0 7px; font-size:12px; height:30px }
+  .actions .btn svg { display:none }
+  .meta { grid-column:1/-1; grid-template-columns:1.25fr 1fr }
+  .anomaly { grid-template-columns:1.1fr 1fr; row-gap:12px }
+  .anomaly > div { padding:0 10px }
+  .anomaly > div:nth-child(odd) { border:none }
+  .alarm-type svg { display:none }
+  nav { gap:16px; margin-top:4px }
+  .sync { font-size:11px }
+  .tools { margin:12px 0; gap:8px }
   .basic-info { grid-template-columns:repeat(2, minmax(0,1fr)) }
   .basic-info div { padding:12px 10px }
-  .signal-table th,.signal-table td { padding:10px 8px }
-  .signal-table th:first-child,.signal-table td:first-child { position:sticky; left:0; background:white }
-  .signal-table td.empty { position:static }
-  .symbol { display:none }
-  .meta div { padding:0 10px }
 }
 </style>

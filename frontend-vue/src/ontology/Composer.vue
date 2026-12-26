@@ -14,6 +14,7 @@ const device = computed(() => DEVICES.find(d => d.id === s.deviceId))
 const match = text => text.toLowerCase().includes(filter.value.toLowerCase().trim())
 const groups = computed(() => SITES.map(site => ({
   ...site, devices: DEVICES.filter(d => d.siteId===site.id && match([site.name,site.id,d.id,d.name].join(' ')))
+    .map(d => ({ ...d, status:deviceStatus(props.energy,d) }))
 })).filter(site => site.devices.length))
 const availableAgents = computed(() => agents.filter(a => match(a.name + a.info)))
 const availableDocs = computed(() => documents.filter(doc => match(doc.name + doc.text)))
@@ -225,7 +226,7 @@ defineExpose({fill, showPreview, onboard, focus})
           <section v-for="group in groups" :key="group.id">
             <small>{{ group.name }}</small>
             <button v-for="d in group.devices" :key="d.id" class="choice" @click="choose('deviceId',d.id)">
-              <span>{{ d.name }}{{ d.name.includes(d.id) ? '' : ' · '+d.id }}</span><small>{{ deviceStatus(energy,d) }}</small>
+              <span>{{ d.name }}{{ d.name.includes(d.id) ? '' : ' · '+d.id }}</span><small :class="{ fault:d.status==='异常' }">{{ d.status }}</small>
             </button>
           </section>
           <small v-if="!groups.length">没有匹配的设备</small>
@@ -233,8 +234,8 @@ defineExpose({fill, showPreview, onboard, focus})
       </template>
       <template v-else-if="menu==='signals' && device">
         <header>{{ device.name }} <small>选择信号量提问</small></header>
-        <button v-for="row in signalRows(energy,device.id)" :key="row.key" class="choice" @click="fill('读取 '+device.id+' 的'+row.name)">
-          <span>{{ row.name }}<small>遥测 · {{ row.type }}</small></span>{{ row.display }}
+        <button v-for="row in signalRows(energy,device.id)" :key="row.key" class="choice" :class="{ fault:row.abnormal }" @click="fill('读取 '+device.id+' 的'+row.name)">
+          <span>{{ row.name }}<small>{{ row.abnormal ? '正常范围 ' + row.range : '遥测 · ' + row.type }}</small></span>{{ row.display }}
         </button>
         <div class="device-links">
           <button v-for="item in ['基础信息','命令','事件']" :key="item" @click="fill('查看 '+device.id+' '+item)">{{ item }}<Icon name="chevronRight" :size="14"/></button>
@@ -295,6 +296,7 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .picker input,.picker select {width:calc(100% - 8px); background:#f5f7fb; padding:7px 9px; border-radius:8px; margin:2px 4px 8px; font-size:13px}
 .picker .choice {gap:10px; justify-content:space-between; width:100%; text-align:left; padding:9px 10px; border-radius:9px}
 .choice span {flex:1}
+.picker .fault {color:var(--danger)}
 .choice svg {color:var(--accent)}
 .device-links {display:flex; justify-content:space-between; border-top:1px solid var(--line); margin-top:5px; padding-top:6px}
 .device-links button {padding:7px 6px; gap:3px; border-radius:7px; font-size:13px; color:var(--accent)}

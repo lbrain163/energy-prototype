@@ -7,10 +7,29 @@ const definitions = {
   powerKw:  { name: '功率',     type: '电功率', unit: 'kW' },
   tempC:    { name: '柜温',     type: '温度', unit: '℃' },
   irr:      { name: '辐照度',   type: '辐照度', unit: 'W/m²' },
+  fanRpm:   { name: '风扇转速', type: '转速', unit: 'r/min' },
   outputKw: { name: '输出功率', type: '电功率', unit: 'kW' }
 }
 export const metricLabel = key => definitions[key].name
 export const metricUnit = key => definitions[key].unit
+
+// 使用本地处置规范中的单侧上限。逆变器原样例只有风扇故障描述，转速及区间为演示数据。
+const cabinetLimit = { max: 40 }
+const fanLimit = { min: 1200, max: 3000 }
+export const cabinetRule = `柜温超过 ${cabinetLimit.max}℃ 生成过温告警`
+export const fanRule = `风扇转速低于 ${fanLimit.min} 或高于 ${fanLimit.max} r/min 生成转速告警（演示）`
+
+function evaluateRange(value, unit, limits) {
+  if (!limits) return { abnormal:false, range:'' }
+  const { min, max } = limits
+  const range = (min == null ? '≤ ' + max : min + '–' + max) + ' ' + unit
+  const high = value !== null && value > max
+  const low = value !== null && min != null && value < min
+  if (!high && !low) return { abnormal:false, range }
+  const difference = Number(Math.abs(value - (high ? max : min)).toFixed(2))
+  const deviation = (high ? '超出上限 ' : '低于下限 ') + difference + ' ' + unit
+  return { abnormal:true, range, high, difference, deviation }
+}
 
 // 共享样本把铭牌参数和读数放在同一个对象里。油机的 powerKw 是额定功率，实际输出由 outputKw 上报。
 export const DEVICES = samples.map(device => {
@@ -27,7 +46,15 @@ export const DEVICES = samples.map(device => {
   const history = device.history.map(row => Object.fromEntries(
     Object.entries(row).filter(([key]) => key === 'time' || Object.hasOwn(metrics, key))
   ))
-  return { ...device, ratings, metrics, history }
+  const limits = {}
+  if (device.type === 'StorageCabinet') limits.tempC = cabinetLimit
+  if (device.id === 'PV-0088') {
+    metrics.fanRpm = 840
+    limits.fanRpm = fanLimit
+    const speeds = [1480, 1150, 840]
+    history.forEach((row,i) => { row.fanRpm = speeds[i] })
+  }
+  return { ...device, ratings, metrics, history, limits }
 })
 
 export const DEVICE_COMMANDS = Object.fromEntries(Object.entries(commands).map(([type, list]) =>
@@ -68,6 +95,6 @@ export function signalRows(energy, id) {
     const { name, type, unit } = definitions[key]
     const value = connected && Number.isFinite(raw) ? raw : null
     const display = value === null ? '未上报' : value + ' ' + unit
-    return { key, name, type, unit, value, display }
+    return { key, name, type, unit, value, display, ...evaluateRange(value, unit, device.limits[key]) }
   })
 }

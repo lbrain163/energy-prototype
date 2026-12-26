@@ -48,8 +48,9 @@ onMounted(bottom)
           <h3><span><Icon name="bot" :size="18"/></span>{{ agent || '能源管家' }}<small>{{ model }} · 模拟回答</small></h3>
           <div class="reply">{{ answer.text }}</div>
           <div class="metrics" v-if="answer.board" aria-label="设备信号量">
-            <span v-for="row in signalRows(energy,answer.deviceId)" :key="row.key">
-              {{ row.name }}<b>{{ row.display }}</b>
+            <span v-for="row in signalRows(energy,answer.deviceId)" :key="row.key" :class="{ fault:row.abnormal }">
+              {{ row.name }}{{ row.abnormal ? (row.high ? '偏高' : '偏低') : '' }}<b>{{ row.display }}</b>
+              <small v-if="row.range">正常范围 {{ row.range }}</small>
             </span>
           </div>
           <div class="links">
@@ -124,6 +125,8 @@ h3 small,.notice {font-size:12px; color:var(--muted); font-weight:400}
 .metrics {display:flex; gap:12px; flex-wrap:wrap; margin:16px 0}
 .metrics span {min-width:116px; padding:8px 15px; border:1px solid var(--line); border-radius:10px; color:var(--muted); font-size:13px}
 .metrics b {display:block; font-size:18px; color:var(--ink)}
+.metrics .fault {color:var(--danger); border-color:#ffd5d9; background:#fff5f5}
+.metrics .fault b {color:inherit}
 .notice {display:block; margin:12px 0; text-align:center}
 .chat-screen:not(.home) .chat-center {max-height:64%; overflow:auto; padding:5px 5px 0; width:min(860px,calc(100% - 78px))}
 .chat-screen:not(.home) :deep(#draft) {height:clamp(60px,9vh,100px)}

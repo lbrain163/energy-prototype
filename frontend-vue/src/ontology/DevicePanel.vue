@@ -1,12 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
+import { equipmentImage } from './equipment'
 import { DEVICES, PROJECTS, SITES, deviceStatus } from './energy.js'
 
 const props = defineProps({ energy: Object, deviceId: String })
 const emit = defineEmits(['select'])
 const query = ref(''), filter = ref('全部')
 const folded = ref(new Set())
+const statuses = computed(() => Object.fromEntries(DEVICES.map(d => [d.id, deviceStatus(props.energy, d)])))
 const matches = computed(() => {
   const q = query.value.trim().toLowerCase()
   return DEVICES.filter(device => {
@@ -17,10 +19,10 @@ const matches = computed(() => {
   })
 })
 const states = computed(() => ['全部', '在线', '异常', '离线'].map(name => ({
-  name, count: matches.value.filter(d => name === '全部' || deviceStatus(props.energy, d) === name).length
+  name, count: matches.value.filter(d => name === '全部' || statuses.value[d.id] === name).length
 })))
 const tree = computed(() => {
-  const devices = matches.value.filter(d => filter.value === '全部' || deviceStatus(props.energy, d) === filter.value)
+  const devices = matches.value.filter(d => filter.value === '全部' || statuses.value[d.id] === filter.value)
   return PROJECTS.map(project => ({
     ...project,
     sites: SITES.filter(s => s.projectId === project.id)
@@ -50,7 +52,7 @@ watch(() => props.deviceId, id => {
       <button v-if="query" aria-label="清空搜索" @click="query = ''"><Icon name="close" :size="14"/></button>
     </label>
     <div class="stats" aria-label="设备状态筛选">
-      <button v-for="s in states" :key="s.name" :aria-pressed="s.name === filter" @click="filter = s.name">
+      <button v-for="s in states" :key="s.name" :class="{ fault:s.name === '异常' && s.count }" :aria-pressed="s.name === filter" @click="filter = s.name">
         <strong>{{ s.count }}</strong>{{ s.name }}
       </button>
     </div>
@@ -67,7 +69,10 @@ watch(() => props.deviceId, id => {
           </button>
           <div v-if="!folded.has(site.id)" class="branch">
             <button v-for="d in site.devices" :key="d.id" class="leaf" :aria-pressed="deviceId === d.id" @click="emit('select', d.id)">
-              <i :data-status="deviceStatus(energy, d)" :title="deviceStatus(energy, d)"/>
+              <span class="thumb">
+                <img :src="equipmentImage(d)" alt="">
+                <i :data-status="statuses[d.id]" :title="statuses[d.id]" role="img" :aria-label="statuses[d.id]"/>
+              </span>
               <span :title="d.name + ' · ' + d.id">{{ d.name }}</span>
               <small>{{ d.protocol }} · {{ energy.onboarded.has(d.id) ? '已接入' : '待接入' }}</small>
             </button>
@@ -98,13 +103,21 @@ button[aria-pressed="true"] { background:#eeefff; color:var(--accent,#5455e7) }
 .site { padding-left:18px; font-weight:500 }
 .site small { margin-left:auto }
 .branch { margin:1px 0 5px 24px; padding-left:5px; border-left:1px solid var(--line,#e6eaf2) }
-.leaf { display:grid; grid-template-columns:7px minmax(0,1fr); gap:1px 7px; align-content:center; text-align:left; width:100%; min-height:48px; padding:4px 7px; line-height:18px }
+.leaf { display:grid; grid-template-columns:30px minmax(0,1fr); gap:1px 7px; align-content:center; text-align:left; width:100%; min-height:52px; padding:4px 6px; line-height:18px }
+.leaf .thumb { position:relative; align-self:center; grid-row:1/3; overflow:visible }
+.thumb img { display:block; width:30px; height:30px; object-fit:contain }
 .leaf[aria-pressed="true"] span { font-weight:600 }
 small { font-size:11px; color:var(--muted,#758198) }
 .leaf small { grid-column:2 }
-.leaf i { width:7px; height:7px; border-radius:50%; background:#a9b1c0; align-self:center }
+.leaf i { position:absolute; right:-1px; bottom:-1px; width:8px; height:8px; border-radius:50%; background:#a9b1c0; box-shadow:0 0 0 1.5px white }
 .leaf [data-status="在线"] { background:#21ae80 }
-.leaf [data-status="异常"] { background:#ee8644 }
+.leaf [data-status="异常"] { background:#ef2539 }
+.stats .fault,.thumb:has([data-status="异常"]) + span { color:var(--danger) }
+.stats .fault[aria-pressed="true"] { background:#ffebee }
+@media (min-width:941px) and (max-width:1150px) {
+  .branch { margin-left:13px; padding-left:3px }
+  .leaf { padding-inline:4px; column-gap:6px }
+}
 .empty { display:grid; justify-items:center; gap:10px; color:var(--muted,#758198); padding:28px 0 }
 .empty button { color:var(--accent,#5455e7) }
 </style>

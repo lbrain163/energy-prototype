@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
-import { ALARMS, WORK_ORDERS, DEVICES, SITES, metricLabel, metricUnit } from './energy.js'
+import { ALARMS, WORK_ORDERS, DEVICES, SITES, metricLabel, metricUnit, alarmReading } from './energy.js'
 
 const props = defineProps({ energy: Object, section: String, query: String })
 const emit = defineEmits(['select', 'update:query', 'chat', 'device'])
@@ -20,7 +20,8 @@ const rows = computed(() => {
     const state = section === 'events' ? energy.alarmStatus[alarm.id] ?? alarm.status : order?.status
     const text = [deviceId, device.name, site?.name, alarm?.id, alarm?.name, alarm?.variable,
       alarm?.severity, order?.id, order?.name, order?.assignee, state, title[section]].join(' ').toLowerCase()
-    return { device, site, alarm, order, rule, state, text, title: title[section] }
+    const signal = alarm && alarmReading(energy, alarm)
+    return { device, site, alarm, order, rule, state, text, signal, title: title[section] }
   }
   if (section === 'events') return ALARMS.map(a => row(a.deviceCode, a, WORK_ORDERS.find(o => o.alarmId === a.id)))
   if (section === 'orders') return WORK_ORDERS.map(o => {
@@ -77,7 +78,7 @@ function trend(history) {
       </button>
     </div>
 
-    <article v-for="{ device, site, alarm, order, rule, state, title } in filtered" :key="order?.id || alarm?.id || device.id">
+    <article v-for="{ device, site, alarm, order, rule, state, title, signal } in filtered" :key="order?.id || alarm?.id || device.id">
       <div class="heading">
         <h3>{{ title }}</h3>
         <span v-if="section === 'events'" class="severity" :class="{ severe: alarm.severity === '严重' }">{{ alarm.severity }}</span>
@@ -88,12 +89,18 @@ function trend(history) {
         <span><Icon name="site" :size="15" />{{ site.name }}</span>
         <button @click="emit('device', device.id)"><Icon name="devices" :size="15" />{{ device.name }}</button>
         <template v-if="section === 'events'">
-          <span>{{ alarm.alarmType }} · {{ alarm.variable }} <b>{{ alarm.value }}</b></span>
+          <span>{{ alarm.alarmType }} · 触发时{{ alarm.variable }} <b>{{ alarm.value }}</b></span>
         </template>
         <template v-else-if="order">
           <span>负责人 <b>{{ order.assignee }}</b></span>
           <span>优先级 <b>{{ order.priority }}</b></span>
         </template>
+      </div>
+      <div v-if="signal?.abnormal" class="live">
+        <strong><Icon name="warning" :size="16"/> 当前{{ signal.name }} {{ signal.display }}</strong>
+        <span>正常范围 {{ signal.range }}</span>
+        <span>{{ signal.deviation }}</span>
+        <small>模拟数据</small>
       </div>
       <div v-if="alarm" class="relations">
         <span v-if="section === 'events'">{{ alarm.id }}</span>
@@ -175,6 +182,8 @@ function trend(history) {
 .status[data-state="已恢复"] { color:#14816c; background:#e8f9f3 }
 .facts, .relations { font-size:13px; color:#66738a; gap:8px 22px; margin-top:12px }
 .facts b { color:#263652; font-weight:500 }
+.live { display:flex; flex-wrap:wrap; align-items:center; gap:4px 18px; background:#fff5f5; color:var(--danger); margin-top:12px; padding:8px 12px; border-radius:7px; font-size:13px; font-variant-numeric:tabular-nums }
+.live small { margin-left:auto; color:#83535c }
 .relations { gap:8px; color:var(--soft) }
 .relations button, .expand button, .actions .chat, .empty button { color:var(--ink) }
 .relations button:hover, .expand button:hover, .empty button:hover { text-decoration:underline }

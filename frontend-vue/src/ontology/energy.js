@@ -4,7 +4,7 @@ import {
   PROTOCOL_LIBRARY, QUALITY_ISSUES, SAMPLE_SOP, SITES, WORK_ORDERS
 } from '../../../shared/ontology-demo/data.js'
 
-import { DEVICES, DEVICE_COMMANDS, basicInfo, signalRows, metricLabel, metricUnit } from './signals.js'
+import { DEVICES, DEVICE_COMMANDS, basicInfo, signalRows, metricLabel, metricUnit, cabinetRule, fanRule } from './signals.js'
 
 export { ALARMS, PROJECTS, SAMPLE_SOP, SITES, WORK_ORDERS }
 export { NAMEPLATES } from '../../../shared/ontology-demo/data.js'
@@ -13,12 +13,11 @@ export * from './signals.js'
 const byId = (items, id) => items.find(item => item.id === id)
 const alarmsOf = id => ALARMS.filter(alarm => alarm.deviceCode === id)
 const orderOf = alarm => WORK_ORDERS.find(order => order.alarmId === alarm?.id)
-const overheatRule = '柜温超过 40℃ 生成过温告警'
 
 export function createEnergy() {
   return reactive({
     alarmStatus: Object.fromEntries(ALARMS.map(alarm => [alarm.id, alarm.status])),
-    rules: { 'ESS-02': overheatRule },
+    rules: { 'ESS-02': cabinetRule, 'PV-0088': fanRule },
     links: { 'ESS-02': 'WO2290' },
     onboarded: new Set(['ESS-02', 'PV-0088']),
     metrics: Object.fromEntries(DEVICES.map(device => [device.id, { ...device.metrics }])),
@@ -29,19 +28,29 @@ export function createEnergy() {
 
 export function deviceStatus(energy, device) {
   if (!device.online) return '离线'
-  return alarmsOf(device.id).some(alarm => energy.alarmStatus[alarm.id] === '待处理') ? '异常' : '在线'
+  // 确认告警只改变处置进度，设备是否恢复取决于当前读数。
+  return signalRows(energy, device.id).some(row => row.abnormal) ? '异常' : '在线'
 }
 
 // 仅变更当前实例的模拟读数，保留原始历史样本用于趋势对比。
-function refresh(values) {
-  if (values.tempC != null) values.tempC = values.tempC >= 45 ? 41.2 : +(values.tempC + 0.1).toFixed(1)
-  else if (values.outputKw != null) values.outputKw = +(values.outputKw + 0.1).toFixed(1)
-  else if (values.powerKw != null) values.powerKw = +(values.powerKw + 0.2).toFixed(1)
+function refresh(energy, id) {
+  const values = energy.metrics[id]
+  const initial = byId(DEVICES, id).metrics
+  // 各设备在自己的样本附近波动，避免演示运行久了正常设备也持续升温。
+  function advance(key, step, span) {
+    if (initial[key] == null || !Number.isFinite(values[key])) return
+    const next = +(values[key] + step).toFixed(1)
+    values[key] = next > initial[key] + span ? initial[key] : next
+  }
+  if (initial.tempC != null) advance('tempC', 0.1, 1.8)
+  else if (initial.outputKw != null) advance('outputKw', 0.1, 1)
+  else advance('powerKw', 0.2, 2)
+  advance('fanRpm', 5, 80)
 }
 
 export function tick(energy) {
   for (const device of DEVICES) {
-    if (device.online && energy.onboarded.has(device.id)) refresh(energy.metrics[device.id])
+    if (device.online && energy.onboarded.has(device.id)) refresh(energy, device.id)
   }
 }
 
@@ -50,10 +59,16 @@ function log(energy, message) {
   energy.logs.splice(12)
 }
 
-function alarmLine(energy, alarm) {
+export function alarmReading(energy, alarm) {
+  return signalRows(energy, alarm.deviceCode).find(row => row.name === alarm.variable)
+}
+
+function alarmLine(energy, alarm, includeCurrent = true) {
   const order = orderOf(alarm)
   const work = order ? `${order.id} ${order.name}（${order.status}），负责人为${order.assignee}` : '暂无关联工单'
-  return `${alarm.deviceCode} · ${alarm.id} ${alarm.name}（${energy.alarmStatus[alarm.id]}），${alarm.variable} ${alarm.value}。\n${work}。`
+  const signal = includeCurrent && alarmReading(energy, alarm)
+  const live = signal?.abnormal ? `当前${signal.name} ${signal.display}，正常范围 ${signal.range}，${signal.deviation}。` : ''
+  return `${alarm.deviceCode} · ${alarm.id} ${alarm.name}（${energy.alarmStatus[alarm.id]}），触发时${alarm.variable} ${alarm.value}。${live}\n${work}。`
 }
 
 function sitePath(site) {
@@ -143,8 +158,9 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
 
   const host = byId(SITES, device.siteId)
   const events = alarmsOf(id)
-  const report = events.map(item => alarmLine(energy, item)).join('\n') || `${id} 暂无告警事件。`
-  const values = energy.metrics[id]
+  const board = /看板|数据大屏/.test(text)
+  // 看板的即时读数由信号量卡片持续更新，只在正文回顾触发时的样本。
+  const report = events.map(item => alarmLine(energy, item, !board)).join('\n') || `${id} 暂无告警事件。`
   const ready = device.online && energy.onboarded.has(id)
   const signals = signalRows(energy, id)
   const attrs = basicInfo(energy, device)
@@ -160,7 +176,7 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
     log(energy, result)
     return reply(`${result}\n${sitePath(host)} → ${device.name}（${device.type}）`)
   }
-  if (/看板|数据大屏/.test(text)) return reply(`${device.name} 运行看板 · ${host.name}\n${report}`, { board: true })
+  if (board) return reply(`${device.name} 运行看板 · ${host.name}\n${report}`, { board: true })
   if (/采样|延迟|趋势|对比|历史/.test(text)) {
     if (attr) return reply(attr + '属于基础信息，当前为 ' + attrs[attr] + '，没有信号量趋势。')
     const key = signal && device.history.every(row => signal.key in row) ? signal.key : null
@@ -174,7 +190,7 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
     if (hit && !/查询|查看|如何|能否/.test(text)) {
       if (hit.id === 'refresh-points') {
         if (!ready) return reply(id + ' 尚未连接，无法刷新信号量。')
-        refresh(values)
+        refresh(energy, id)
       }
       const result = `已在本地模拟执行 ${id} 的命令“${hit.name}”。`
       log(energy, result)
@@ -191,7 +207,7 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
   }
   if (/规则/.test(text)) {
     if (/启用|创建|新增|设置|配置/.test(text)) {
-      energy.rules[id] = device.type === 'StorageCabinet' ? overheatRule : '关键运行指标越限时生成告警'
+      energy.rules[id] = device.type === 'StorageCabinet' ? cabinetRule : energy.rules[id] || '关键运行指标越限时生成告警'
       return reply(`${id} 已启用规则“${energy.rules[id]}”。`)
     }
     return reply(energy.rules[id] ? `${id} 当前规则为“${energy.rules[id]}”。` : `${id} 尚未配置告警规则。`)
@@ -220,13 +236,18 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
   if (/额定容量|额定功率|仓位数/.test(text)) return reply(id + ' 的基础信息中未配置该参数。')
   if (signal) {
     const quality = signal.value === null ? '请检查设备接入和在线状态。' : '通信质量良好。'
-    return reply(id + ' 的' + signal.name + '（' + signal.key + '）' + signal.display + '。' + quality)
+    const limits = signal.range ? '正常范围 ' + signal.range + '。' : ''
+    return reply(id + ' 的' + signal.name + '（' + signal.key + '）' + signal.display + '。' + limits +
+      (signal.abnormal ? '当前异常，' + signal.deviation + '。' : quality))
   }
   if (field) return reply(id + ' 未找到该字段，请查看信号量或基础信息。')
   if (/信号量|测点|点位|测量值/.test(text)) {
-    const lines = signals.map(row => row.name + '（遥测 · ' + row.type + '）' +
-      (row.value === null ? '未上报，单位 ' + row.unit : row.display))
-    return reply(id + ' 共 ' + signals.length + ' 个信号量\n' + lines.join('\n'))
+    const abnormalOnly = /异常|越限/.test(text)
+    const lines = signals.filter(row => !abnormalOnly || row.abnormal).map(row => row.name + '（遥测 · ' + row.type + '）' +
+      (row.value === null ? '未上报，单位 ' + row.unit : row.display) +
+      (row.abnormal ? ' · 异常，正常范围 ' + row.range + '，' + row.deviation : ''))
+    if (abnormalOnly && !ready) return reply(id + ' 暂无实时读数，无法判断。')
+    return reply(id + ' 共 ' + lines.length + ' 个' + (abnormalOnly ? '异常' : '') + '信号量\n' + lines.join('\n'))
   }
   const summary = signals.map(row => row.name + ' ' + row.display).join('，')
   return reply(`${sitePath(host)} → ${device.name}（${deviceStatus(energy, device)}）\n${summary}。\n${report}`)

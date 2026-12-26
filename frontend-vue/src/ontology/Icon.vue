@@ -1,5 +1,7 @@
 <script>
 const paths = {
+  expand:'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5',
+  warning:'M10.2 4.5a2 2 0 0 1 3.6 0l8 13.6a2 2 0 0 1-1.8 3H4a2 2 0 0 1-1.8-3ZM12 9v5m0 3v.1',
   search: 'M17 10.5a6.8 6.8 0 1 1-13.6 0 6.8 6.8 0 0 1 13.6 0ZM15.4 15.5l5.3 5.3',
   chevronDown: 'm6 9 6 6 6-6', chevronRight:'m9 6 6 6-6 6',
   plus:'M12 4v16M4 12h16', close:'m6 6 12 12M6 18 18 6',
