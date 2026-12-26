@@ -4,9 +4,10 @@ import Icon from './Icon.vue'
 import {agents,documents,models} from './catalog'
 import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,signalRows} from './energy'
 
-const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean})
+const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean,projectMode:Boolean})
 const emit = defineEmits(['send'])
 const s = props.session
+const compact = computed(() => props.fixedDevice || props.projectMode)
 const draft = ref(null), pick = ref(null), box = ref(null), popup = ref(null)
 const menu = ref(''), filter = ref(''), preview = ref(''), anchor = ref(null), position = ref({})
 const search = ref(null)
@@ -145,7 +146,7 @@ defineExpose({fill, showPreview, onboard, focus})
 </script>
 
 <template>
-  <div ref="box" class="composer" :class="{compact:fixedDevice}" @keydown="keydown">
+  <div ref="box" class="composer" :class="{compact}" @keydown="keydown">
     <div v-if="s.agent || (!fixedDevice && s.deviceId) || s.files.length || s.references.length" class="context">
       <span v-if="s.agent"><Icon name="bot" :size="16"/>@{{ s.agent.name }}
         <button title="移除智能体" aria-label="移除智能体" @click="s.agent=null"><Icon name="close" :size="14"/></button>
@@ -164,7 +165,7 @@ defineExpose({fill, showPreview, onboard, focus})
       </span>
     </div>
     <textarea id="draft" ref="draft" rows="3" aria-label="输入问题" :value="preview || s.draft" :class="{preview}"
-              :placeholder="fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
+              :placeholder="projectMode ? '询问当前项目，@ 关联智能体…' : fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
     <div class="tools">
       <input type="file" ref="pick" hidden multiple @change="attach">
       <button class="add" title="添加附件" aria-label="添加附件" :aria-expanded="adding"
@@ -175,7 +176,7 @@ defineExpose({fill, showPreview, onboard, focus})
       <button v-if="fixedDevice" class="tool" title="查看信号量" aria-label="查看信号量" @click="open('signals',$event.currentTarget)">
         <Icon name="activity" :size="18"/>
       </button>
-      <button v-else class="tool" data-devices title="关联设备或接入新设备" aria-label="关联设备" @click="open('devices',$event.currentTarget)">
+      <button v-else-if="!projectMode" class="tool" data-devices title="关联设备或接入新设备" aria-label="关联设备" @click="open('devices',$event.currentTarget)">
         <Icon name="devices" :size="18"/><span>设备</span>
       </button>
       <button class="tool model" title="选择模型（演示）" aria-label="选择模型" @click="open('models',$event.currentTarget)">
@@ -189,7 +190,7 @@ defineExpose({fill, showPreview, onboard, focus})
       </button>
     </div>
 
-    <Teleport to=".energy-ai" :disabled="!fixedDevice">
+    <Teleport to=".energy-ai" :disabled="!compact">
     <div v-if="menu" ref="popup" class="picker" :class="{sources:menu==='sources'}" :style="position" @keydown.esc.stop="close();focus()">
       <template v-if="menu==='sources'">
         <button @click="selectFiles" @keydown.down.prevent="$event.currentTarget.nextElementSibling.focus()">
@@ -218,7 +219,7 @@ defineExpose({fill, showPreview, onboard, focus})
       <template v-else-if="menu==='agents' || menu==='devices'">
         <header>
           <button :class="{selected:menu==='agents'}" @click="menu='agents';filter=''">智能体</button>
-          <button v-if="!fixedDevice" :class="{selected:menu==='devices'}" @click="menu='devices';filter=''">业务设备</button>
+          <button v-if="!compact" :class="{selected:menu==='devices'}" @click="menu='devices';filter=''">业务设备</button>
           <small v-if="menu==='agents'">模拟数据</small>
           <button v-else class="selected" @click="menu='onboard'">接入引导</button>
         </header>

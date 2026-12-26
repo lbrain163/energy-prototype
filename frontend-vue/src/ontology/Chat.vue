@@ -6,9 +6,10 @@ import EnergyFlow from './EnergyFlow.vue'
 import {answerQuestion,deviceStatus,signalRows} from './energy'
 import {prompts} from './catalog'
 
-const props = defineProps({session:Object, energy:Object, device:Object, alarm:Object})
+const props = defineProps({session:Object, energy:Object, device:Object, alarm:Object, project:Object})
 const emit = defineEmits(['device','ops'])
 const s = props.session
+const embedded = computed(() => !!(props.device || props.project))
 const composer = ref(null)
 const log = ref(null)
 const status = computed(() => {
@@ -39,10 +40,11 @@ function send(text) {
   const question = text.trim()
   if (!question) return
   if (!s.messages.length) s.name = prompts.find(p=>p.text===question)?.name || question.slice(0,36)
-  const answer = answerQuestion(props.energy,question,s.deviceId,s.agent?.id,!!props.device)
+  const answer = props.project ? props.project.answer(question)
+    : answerQuestion(props.energy,question,s.deviceId,s.agent?.id,!!props.device)
   s.messages.push({question, answer, agent:s.agent?.name, model:s.model.name,
     attachments:s.files.map(f=>f.name), references:s.references})
-  if (!props.device && answer.deviceId) s.deviceId = answer.deviceId
+  if (!embedded.value && answer.deviceId) s.deviceId = answer.deviceId
   s.example = false
   s.draft = ''
   s.files = []
@@ -56,15 +58,19 @@ onMounted(bottom)
 </script>
 
 <template>
-  <div class="chat-screen" :class="{home:!device && !s.messages.length, embedded:device}">
+  <div class="chat-screen" :class="{home:!embedded && !s.messages.length, embedded}">
     <div v-if="device" class="bound-device">
       <Icon name="devices" :size="17"/><strong>{{ device.name }}</strong>
       <span :data-state="status">{{ status }}</span>
     </div>
-    <div v-if="device && !s.messages.length" class="device-welcome">
+    <div v-else-if="project" class="bound-device">
+      <Icon name="projects" :size="17"/><strong>{{ project.name }}</strong><span>{{ project.scope }}</span>
+    </div>
+    <div v-if="embedded && !s.messages.length" class="device-welcome">
       <h3><span><Icon name="bot" :size="18"/></span>能源管家</h3>
-      <p>{{ alarm ? '已关联告警与设备，可查看触发原因和处置进度。' : '已关联当前设备，你可以直接提问。' }}</p>
-      <button v-for="prompt in devicePrompts" :key="prompt" @click="composer.fill(prompt)">
+      <p v-if="project">可以问我这个项目的用能、设备和告警情况。</p>
+      <p v-else>{{ alarm ? '已关联告警与设备，可查看触发原因和处置进度。' : '已关联当前设备，你可以直接提问。' }}</p>
+      <button v-for="prompt in project ? project.prompts : devicePrompts" :key="prompt" @click="composer.fill(prompt)">
         {{ prompt }}<Icon name="arrowRight" :size="14"/>
       </button>
     </div>
@@ -87,7 +93,7 @@ onMounted(bottom)
               <small v-if="row.range">正常范围 {{ row.range }}</small>
             </span>
           </div>
-          <div v-if="!device || i === s.messages.length - 1" class="links">
+          <div v-if="!embedded || i === s.messages.length - 1" class="links">
             <button v-if="!device && answer.deviceId" @click="emit('device',answer.deviceId)"><Icon name="devices" :size="15"/>设备详情</button>
             <button v-if="!device && answer.deviceId" @click="emit('ops',answer.deviceId)"><Icon name="ops" :size="15"/>查看运维</button>
             <button v-for="cmd in answer.commandNames" :key="cmd" @click="composer.fill('执行 '+answer.deviceId+' 命令 '+cmd)">{{ cmd }}</button>
@@ -97,7 +103,7 @@ onMounted(bottom)
       </div>
     </div>
     <div class="chat-center">
-      <header v-if="!device && !s.messages.length">
+      <header v-if="!embedded && !s.messages.length">
         <h1>
           <svg viewBox="0 0 56 54" width="50" height="49" aria-hidden="true">
             <defs>
@@ -113,8 +119,8 @@ onMounted(bottom)
         </h1>
         <p>从设备监测到告警处置，随时解答你的能源业务问题</p>
       </header>
-      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" @send="send"/>
-      <template v-if="!device && !s.messages.length">
+      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!project" @send="send"/>
+      <template v-if="!embedded && !s.messages.length">
         <div class="suggestions" aria-label="快捷问题">
           <button v-for="p in prompts" :key="p.name"
                   @mousemove="composer.showPreview(p.text)" @mouseleave="composer.showPreview('')"
@@ -124,7 +130,7 @@ onMounted(bottom)
         </div>
         <EnergyFlow/>
       </template>
-      <small v-else class="notice">{{ device ? '本地模拟问答 · 附件仅在本机显示' : '本地演示 · 回答基于模拟数据，附件仅在本机显示' }}</small>
+      <small v-else class="notice">{{ embedded ? '本地模拟问答 · 附件仅在本机显示' : '本地演示 · 回答基于模拟数据，附件仅在本机显示' }}</small>
     </div>
   </div>
 </template>

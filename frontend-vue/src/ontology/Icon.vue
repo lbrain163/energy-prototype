@@ -1,5 +1,16 @@
 <script>
 const paths = {
+  projects:'M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 11q9 5 18 0M12 12v4',
+  hospital:'M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18M9 21v-6h6v6M12 6v5M9.5 8.5h5',
+  office:'M2 21h20M4 21V4l10-2v19m0-13 6 1v12M8 7h2m-2 4h2m-2 4h2',
+  grid:'M13 2 5 13h6l-1 9 9-12h-7zM4.5 5A10 10 0 0 0 4 18m15.5 1a10 10 0 0 0 .5-13',
+  solar:'M5 11h14l3 9H2zM9.5 11l-1 9m6-9 1 9M4 15h16M9 8a3 3 0 0 1 6 0m-3-6v1m-5 0 1 1m9-1-1 1M4 8h1m14 0h1',
+  cost:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM9 8l3 4 3-4m-6 4h6m-6 3h6m-3-3v5',
+  storage:'M4 6h14q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Zm19 4v4M6 10v4m4-4v4m4-4v4',
+  load:'M2 20h20M4 20V9l6-5v16M10 12l5-4v4l5-4v12m-6-4v1m3-1v1',
+  line:'M5 21 11 3h2l6 18M4 8h16M2 13h20M4 8v2m16-2v2m-9 4 6 5m-4-5-6 5',
+  diesel:'M2 18h20M4 18V8h16v10M7 8V5h3v3m5 0V4h3M7 11v4m3-4v4m4-2h3',
+  ac:'M2 4h20v10H2zM6 11h12M7 17q-1 3-3 3m8-3v4m5-4q1 3 3 3',
   refresh:'M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6',
   clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
   download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',

@@ -1,8 +1,12 @@
 <script setup>
-import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import TopBar from './TopBar.vue'
 import Chat from './Chat.vue'
+import ProjectPanel from './ProjectPanel.vue'
+import ProjectDetail from './ProjectDetail.vue'
+import { projectList } from './projects.js'
 import DevicePanel from './DevicePanel.vue'
 import DeviceDetail from './DeviceDetail.vue'
 import OpsPanel from './OpsPanel.vue'
@@ -10,9 +14,12 @@ import OpsDetail from './OpsDetail.vue'
 import {answerQuestion, createEnergy, DEVICES, tick} from './energy'
 import {models} from './catalog'
 
+const route = useRoute()
+const router = useRouter()
 const energy = createEnergy()
 const pages = [
   {id:'chat', label:'对话', pane:'工作会话'},
+  {id:'projects', label:'项目', pane:'项目目录'},
   {id:'devices', label:'设备', pane:'设备目录'},
   {id:'ops', label:'运维', pane:'运维中心'}
 ]
@@ -48,6 +55,21 @@ const sessions = ref([
 ])
 // 设备页签的草稿、消息和附件按设备隔离，切换设备或页面后仍可继续。
 const deviceSessions = ref(Object.fromEntries(DEVICES.map(({id}) => [id, newSession(null, id)])))
+const project = ref(projectList[0])
+const projectSessions = reactive(Object.fromEntries(projectList.map(({id}) =>
+  [id, { ...newSession(), period:'day' }]
+)))
+// 每个演示项目可以直接打开。只在地址中保留项目标识，不带会话内容。
+watch(() => route.query.project, id => {
+  const target = projectList.find(item => item.id === id)
+  if (!target) return
+  project.value = target
+  page.value = pages.find(p => p.id === 'projects')
+}, {immediate:true})
+function selectProject(item) {
+  project.value = item
+  navigate('projects')
+}
 const active = ref(sessions.value[0])
 const groups = computed(() => {
   const term = sessionQuery.value.trim().toLowerCase()
@@ -61,6 +83,10 @@ const groups = computed(() => {
 function navigate(id, fromRail = false) {
   const same = page.value.id === id
   page.value = pages.find(p => p.id === id)
+  const projectId = id === 'projects' ? project.value.id : undefined
+  if (route.query.project !== projectId) {
+    router.replace({query:{...route.query, project:projectId}})
+  }
   if (fromRail) collapsed.value = same ? !collapsed.value : false
   else if (compact.matches) collapsed.value = true
 }
@@ -107,7 +133,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="energy-ai" :class="{collapsed}">
-    <TopBar :energy="energy" :sessions="sessions" @session="selectSession" @device="selectDevice" @ops="selectOps"/>
+    <TopBar :energy="energy" :sessions="sessions" @session="selectSession" @project="selectProject" @device="selectDevice" @ops="selectOps"/>
     <nav class="ai-rail" aria-label="智能平台">
       <button v-for="item in pages" :key="item.id" :data-go="item.id"
               :aria-current="page.id === item.id ? 'page' : undefined" @click="navigate(item.id,true)">
@@ -141,6 +167,7 @@ onBeforeUnmount(() => {
           </section>
           <p v-if="!groups.length" class="ai-no-match">未找到匹配的会话</p>
         </template>
+        <ProjectPanel v-else-if="page.id==='projects'" :current="project.id" @select="selectProject"/>
         <DevicePanel v-else-if="page.id==='devices'" :energy="energy" :device-id="device" @select="selectDevice"/>
         <OpsPanel v-else :energy="energy" v-bind="opsSelection" @select="selectOps"/>
       </div>
@@ -151,8 +178,9 @@ onBeforeUnmount(() => {
       </button>
       <Chat v-if="page.id==='chat'" :key="active.id" :energy="energy" :session="active"
             @device="selectDevice" @ops="selectOps('events',$event)"/>
-      <div v-else :key="page.id" class="ai-details" :class="{ 'device-view':page.id === 'devices' }">
-        <DeviceDetail v-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
+      <div v-else :key="page.id" class="ai-details" :class="{ 'device-view':page.id === 'devices', 'project-view':page.id === 'projects' }">
+        <ProjectDetail v-if="page.id==='projects'" :project="project" :energy="energy" :session="projectSessions[project.id]"/>
+        <DeviceDetail v-else-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
                       :session="deviceSessions[device]" @ops="selectOps('events',$event)"/>
         <OpsDetail v-else :energy="energy" :selection="opsSelection" @update:query="opsSelection.query=$event" @select="selectOps"
                    @device="selectDevice" :get-session="getOpsSession"/>
@@ -212,10 +240,13 @@ onBeforeUnmount(() => {
 @media(max-width:620px){
   .energy-ai,.energy-ai.collapsed {--bar:54px; --rail:0px; grid-template-rows:var(--bar) minmax(0,1fr) 60px}
   .energy-ai .ai-rail {grid-area:3/1/4/4; flex-direction:row; justify-content:space-around; gap:0; border-top:1px solid var(--line); padding:0; border-right:none}
-  .ai-rail button {height:100%; width:30%; font-size:12px; gap:2px; border-radius:0}
+  .ai-rail button {height:100%; width:25%; font-size:12px; gap:2px; border-radius:0}
   .ai-rail button svg {width:22px; height:22px}
   .ai-pane,.ai-scrim {bottom:60px}
   .ai-expand {left:8px; top:9px}
   .collapsed .ai-details {padding:38px 0 0}
+  .collapsed .ai-details.project-view {padding-top:0}
+  .collapsed .project-view .project-main {padding-top:10px}
+  .collapsed .project-view .heading {padding-left:31px}
 }
 </style>
