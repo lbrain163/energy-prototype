@@ -224,7 +224,7 @@ try {
   await click('去会话处置')
   assert.match(await draft.inputValue(), /A-2290/)
   await search('ESS-02')
-  assert.match(await el('.device-detail h1,.device-detail h2').innerText(), /ESS-02/)
+  assert.match(await el('.device-detail .title h1').innerText(), /ESS-02/)
   assert.ok(await anomaly.isVisible(), '确认告警后仍应展示当前越限信号量')
   await search('WO2291')
   assert.match(await el('.ops-detail').innerText(),/工程师甲/)

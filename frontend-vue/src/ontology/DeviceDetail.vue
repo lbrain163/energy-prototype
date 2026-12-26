@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
 import DeviceVisual from './DeviceVisual.vue'
+import SignalMonitor from './SignalMonitor.vue'
 import {
   DEVICES, PROJECTS, SITES, ALARMS, WORK_ORDERS, DEVICE_COMMANDS,
   deviceStatus, basicInfo, signalRows, answerQuestion
@@ -20,7 +21,9 @@ const anomalies = computed(() => signals.value.filter(row => row.abnormal))
 const info = computed(() => basicInfo(props.energy, device.value))
 const events = computed(() => ALARMS.filter(a => a.deviceCode === device.value.id))
 const commands = computed(() => DEVICE_COMMANDS[device.value.type] || [])
-const tab = ref('信号量'), query = ref(''), note = ref(''), updated = ref('')
+const tab = ref('信号量'), query = ref(''), note = ref('')
+const showMonitor = ref(true)
+const monitoring = computed(() => tab.value === '信号量' && connected.value && showMonitor.value)
 const tabs = computed(() => [
   ['信号量', signals.value.length], ['基础信息'], ['命令', commands.value.length],
   ['事件', events.value.length], ['驱动日志']
@@ -31,9 +34,8 @@ const filtered = computed(() => {
     .some(value => value.toLowerCase().includes(q)))
 })
 
-watch(signals, () => {
-  updated.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
-}, { immediate: true })
+const updated = computed(() => new Date(props.energy.monitoring[device.value.id].time)
+  .toLocaleTimeString('zh-CN', { hour12:false }))
 
 function chat(draft) {
   emit('chat', device.value.id, draft)
@@ -62,7 +64,7 @@ function exportSample() {
 </script>
 
 <template>
-  <div class="device-detail">
+  <div class="device-detail" :class="{ monitoring }">
     <div class="path">
       <Icon name="folder" :size="15"/>{{ project.name }}<Icon name="chevronRight" :size="13"/>
       {{ site.name }}<Icon name="chevronRight" :size="13"/>{{ device.id }}
@@ -112,8 +114,12 @@ function exportSample() {
     <template v-if="tab === '信号量'">
       <div class="tools">
         <label class="search"><Icon name="search" :size="16"/><input v-model="query" type="search" placeholder="搜索信号量名称、编码或类型" aria-label="搜索信号量名称、编码或类型"></label>
-        <span v-if="connected" class="sync"><Icon name="activity" :size="16"/>模拟数据 · 每 2 秒刷新</span>
+        <div v-if="connected" class="actions">
+          <span class="sync"><Icon name="activity" :size="16"/>模拟数据 · 每 2 秒刷新</span>
+          <button v-if="!showMonitor" class="btn view-trend" @click="showMonitor = true"><Icon name="chart" :size="16"/>打开信号监测</button>
+        </div>
       </div>
+      <SignalMonitor v-if="monitoring" :device="device" :energy="energy" :signals="signals" @close="showMonitor = false"/>
       <div class="signal-table">
         <table aria-label="设备信号量">
           <thead><tr><th>信号量名称</th><th>信号类型</th><th>当前值</th><th>单位</th><th>正常范围</th><th>通信质量</th><th>更新时间</th><th>操作</th></tr></thead>
@@ -188,8 +194,15 @@ function exportSample() {
 </template>
 
 <style scoped>
-.device-detail { container-type:inline-size; padding:clamp(18px,2.5vw,36px); font-size:13px; color:#18243e; font-variant-numeric:tabular-nums; --edge:var(--line,#e6eaf2); --ink:var(--accent,#5455e7) }
+.device-detail { position:relative; min-height:100%; container-type:inline-size; padding:clamp(18px,2.5vw,36px); font-size:13px; color:#18243e; font-variant-numeric:tabular-nums; --edge:var(--line,#e6eaf2); --ink:var(--accent,#5455e7) }
+@container device-view (min-width:930px) {
+  .device-detail.monitoring {
+    --monitor-width:clamp(312px,24vw,396px); --gap:clamp(16px,2.1cqw,32px);
+    padding:var(--gap) calc(var(--monitor-width) + var(--gap)) var(--gap) var(--gap)
+  }
+}
 button { cursor:pointer }
+.view-trend { color:var(--accent) }
 .path,.muted,small,.meta,.search { color:var(--muted,#758198) }
 .path,header,.title,.actions,.btn,.hint,.hint button,nav,nav button,.tools,.search,.entry,.state { display:flex; align-items:center; gap:8px }
 .path,header,.title,.tools,.hint,.actions,.entry { flex-wrap:wrap }
@@ -276,6 +289,11 @@ td.empty,.empty { text-align:center; padding:44px 0; color:var(--muted,#758198) 
   .signal-table th:first-child,.signal-table td:first-child { position:sticky; left:0; background:white }
   .signal-table tr[data-abnormal="true"] td:first-child { background:#fff6f6 }
   .signal-table td.empty { position:static }
+}
+@container (min-width:556px) and (max-width:690px) {
+  .signal-table th,.signal-table td { padding:10px 6px; font-size:12px }
+  td b { font-size:14px }
+  .direction { margin-left:4px; padding:0 3px }
 }
 @container (max-width:555px) {
   .overview { grid-template-columns:32% 1fr; gap:14px 10px }

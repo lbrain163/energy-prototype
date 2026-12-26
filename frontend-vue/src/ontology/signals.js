@@ -19,7 +19,7 @@ const fanLimit = { min: 1200, max: 3000 }
 export const cabinetRule = `柜温超过 ${cabinetLimit.max}℃ 生成过温告警`
 export const fanRule = `风扇转速低于 ${fanLimit.min} 或高于 ${fanLimit.max} r/min 生成转速告警（演示）`
 
-function evaluateRange(value, unit, limits) {
+export function evaluateRange(value, unit, limits) {
   if (!limits) return { abnormal:false, range:'' }
   const { min, max } = limits
   const range = (min == null ? '≤ ' + max : min + '–' + max) + ' ' + unit

@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
       </button>
       <Chat v-if="page.id==='chat'" :key="active.id" :energy="energy" :session="active"
             @device="selectDevice" @ops="selectOps('events',$event)"/>
-      <div v-else :key="page.id" class="ai-details">
+      <div v-else :key="page.id" class="ai-details" :class="{ 'device-view':page.id === 'devices' }">
         <DeviceDetail v-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
                       @chat="askDevice" @ops="selectOps('events',$event)"/>
         <OpsDetail v-else :energy="energy" :section="section" v-model:query="opsQuery" @select="selectOps"
@@ -199,6 +199,7 @@ onBeforeUnmount(() => {
 .ai-main {position:relative; grid-area:2/3; min-width:0; min-height:0}
 .ai-expand {position:absolute; left:14px; top:14px; transform:scaleX(-1); z-index:3; background:white; border:1px solid var(--line)}
 .ai-details {height:100%; overflow:auto; background:#f7f9fd}
+.ai-details.device-view {container:device-view / size}
 .collapsed .ai-details {padding-left:36px}
 .ai-scrim {display:none}
 @media(max-width:1150px){.energy-ai{--pane:226px;--rail:66px}.ai-pane-head{gap:3px}}

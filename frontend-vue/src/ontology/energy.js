@@ -5,6 +5,7 @@ import {
 } from '../../../shared/ontology-demo/data.js'
 
 import { DEVICES, DEVICE_COMMANDS, basicInfo, signalRows, metricLabel, metricUnit, cabinetRule, fanRule } from './signals.js'
+import { createMonitoring, refresh } from './monitoring.js'
 
 export { ALARMS, PROJECTS, SAMPLE_SOP, SITES, WORK_ORDERS }
 export { NAMEPLATES } from '../../../shared/ontology-demo/data.js'
@@ -21,6 +22,7 @@ export function createEnergy() {
     links: { 'ESS-02': 'WO2290' },
     onboarded: new Set(['ESS-02', 'PV-0088']),
     metrics: Object.fromEntries(DEVICES.map(device => [device.id, { ...device.metrics }])),
+    monitoring: createMonitoring(),
     extraAttrs: {},
     logs: ['本地模拟已就绪，ESS-02、PV-0088 已接入。']
   })
@@ -32,26 +34,9 @@ export function deviceStatus(energy, device) {
   return signalRows(energy, device.id).some(row => row.abnormal) ? '异常' : '在线'
 }
 
-// 仅变更当前实例的模拟读数，保留原始历史样本用于趋势对比。
-function refresh(energy, id) {
-  const values = energy.metrics[id]
-  const initial = byId(DEVICES, id).metrics
-  // 各设备在自己的样本附近波动，避免演示运行久了正常设备也持续升温。
-  function advance(key, step, span) {
-    if (initial[key] == null || !Number.isFinite(values[key])) return
-    const next = +(values[key] + step).toFixed(1)
-    values[key] = next > initial[key] + span ? initial[key] : next
-  }
-  if (initial.tempC != null) advance('tempC', 0.1, 1.8)
-  else if (initial.outputKw != null) advance('outputKw', 0.1, 1)
-  else advance('powerKw', 0.2, 2)
-  advance('fanRpm', 5, 80)
-}
-
 export function tick(energy) {
-  for (const device of DEVICES) {
-    if (device.online && energy.onboarded.has(device.id)) refresh(energy, device.id)
-  }
+  const now = Date.now()
+  for (const device of DEVICES) refresh(energy, device.id, now)
 }
 
 function log(energy, message) {
@@ -171,7 +156,10 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
 
   if (!field && /铭牌|文档|接入|设备编码[：:]|接口说明/.test(text)) {
     const protocol = PROTOCOL_LIBRARY.find(item => upper.replace(/\s/g, '').includes(item.name.toUpperCase().replace(/\s/g, '')))
-    energy.onboarded.add(id)
+    if (!energy.onboarded.has(id)) {
+      energy.onboarded.add(id)
+      refresh(energy, id)
+    }
     const result = `已在本地模拟接入 ${id}，协议 ${protocol?.name || device.protocol}，信号量已对齐。`
     log(energy, result)
     return reply(`${result}\n${sitePath(host)} → ${device.name}（${device.type}）`)
