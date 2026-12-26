@@ -112,17 +112,18 @@ function trend(history) {
         </div>
         <div v-if="expanded === 'trend-' + alarm.id" class="expand">
           <table v-if="device.history?.length">
-            <thead><tr><th>历史指标</th><th>趋势</th><th v-for="h in device.history" :key="h.time">{{ h.time }}</th></tr></thead>
+            <thead><tr><th>信号量名称</th><th>单位</th><th>趋势</th><th v-for="h in device.history" :key="h.time">{{ h.time }}</th></tr></thead>
             <tbody><tr v-for="{ key, values, points } in trend(device.history)" :key="key">
               <th>{{ metricLabel(key) }}</th>
+              <td>{{ metricUnit(key) }}</td>
               <td><svg width="88" height="24" viewBox="0 0 88 24" aria-hidden="true">
                 <polyline :points="points.join(' ')" fill="none" stroke="currentColor" stroke-width="1.8" />
                 <circle v-for="([x, y], i) in points" :key="i" :cx="x" :cy="y" r="2.6" fill="currentColor" />
               </svg></td>
-              <td v-for="(value, i) in values" :key="i">{{ value }}{{ metricUnit(key) }}</td>
+              <td v-for="(value, i) in values" :key="i">{{ value }}</td>
             </tr></tbody>
           </table>
-          <span v-else>暂无历史指标</span>
+          <span v-else>暂无信号量历史数据</span>
         </div>
       </template>
       <div class="actions">

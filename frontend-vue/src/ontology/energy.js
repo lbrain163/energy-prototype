@@ -1,18 +1,15 @@
 import { reactive } from 'vue'
 import {
-  ALARMS, CUSTOMERS, DEVICE_COMMANDS, DEVICES, PRICE_PLANS, PROJECTS,
+  ALARMS, CUSTOMERS, PRICE_PLANS, PROJECTS,
   PROTOCOL_LIBRARY, QUALITY_ISSUES, SAMPLE_SOP, SITES, WORK_ORDERS
 } from '../../../shared/ontology-demo/data.js'
 
-export * from '../../../shared/ontology-demo/data.js'
+import { DEVICES, DEVICE_COMMANDS, basicInfo, signalRows, metricLabel, metricUnit } from './signals.js'
 
-const measures = {
-  capacityKwh: ['额定容量', 'kWh'], soc: ['SOC', '%'], powerKw: ['功率', 'kW'],
-  tempC: ['柜温', '℃'], capacityKw: ['额定功率', 'kW'], irr: ['辐照度', 'W/m²'],
-  outputKw: ['输出功率', 'kW'], slotCount: ['仓位数', '个']
-}
-export const metricLabel = key => measures[key]?.[0] ?? key
-export const metricUnit = key => measures[key]?.[1] ?? ''
+export { ALARMS, PROJECTS, SAMPLE_SOP, SITES, WORK_ORDERS }
+export { NAMEPLATES } from '../../../shared/ontology-demo/data.js'
+export * from './signals.js'
+
 const byId = (items, id) => items.find(item => item.id === id)
 const alarmsOf = id => ALARMS.filter(alarm => alarm.deviceCode === id)
 const orderOf = alarm => WORK_ORDERS.find(order => order.alarmId === alarm?.id)
@@ -102,7 +99,7 @@ const hints = {
 }
 
 export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
-  text = text.trim()
+  text = text.trim().replace('刷新点位', '刷新信号量')
   if (!text) return { text: '请先输入问题。' }
   const upper = text.toUpperCase()
   const mentioned = item => upper.includes(item.id)
@@ -148,33 +145,37 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
   const events = alarmsOf(id)
   const report = events.map(item => alarmLine(energy, item)).join('\n') || `${id} 暂无告警事件。`
   const values = energy.metrics[id]
-  const ready = energy.onboarded.has(id)
-  const valueOf = key => ready ? `${values[key]} ${metricUnit(key)}` : '未上报'
-  const attrs = { 设备编码: id, 对象类型: device.type, 通信协议: device.protocol, 点位编号: device.pointNo || '未设置' }
-  const point = upper.split(id + '.')[1]?.match(/^[\w\u4e00-\u9fa5]+/)?.[0]
-  const match = name => point ? point === name.toUpperCase() : upper.includes(name.toUpperCase())
-  const metric = Object.keys(values).sort((a, b) => metricLabel(b).length - metricLabel(a).length)
-    .find(key => match(key) || match(metricLabel(key)))
-  const attr = Object.keys(attrs).find(match)
+  const ready = device.online && energy.onboarded.has(id)
+  const signals = signalRows(energy, id)
+  const attrs = basicInfo(energy, device)
+  const field = upper.split(id + '.')[1]?.match(/^[\w\u4e00-\u9fa5]+/)?.[0]
+  const match = name => field ? field === name.toUpperCase() : upper.includes(name.toUpperCase())
+  const signal = signals.find(row => match(row.key) || match(row.name) || match(row.type))
+  const attr = Object.keys(attrs).find(match) || (match('点位编号') && '安装点位编号')
 
-  if (!point && /铭牌|文档|接入|设备编码[：:]|接口说明/.test(text)) {
+  if (!field && /铭牌|文档|接入|设备编码[：:]|接口说明/.test(text)) {
     const protocol = PROTOCOL_LIBRARY.find(item => upper.replace(/\s/g, '').includes(item.name.toUpperCase().replace(/\s/g, '')))
     energy.onboarded.add(id)
-    const result = `已在本地模拟接入 ${id}，协议 ${protocol?.name || device.protocol}，点位已对齐。`
+    const result = `已在本地模拟接入 ${id}，协议 ${protocol?.name || device.protocol}，信号量已对齐。`
     log(energy, result)
     return reply(`${result}\n${sitePath(host)} → ${device.name}（${device.type}）`)
   }
   if (/看板|数据大屏/.test(text)) return reply(`${device.name} 运行看板 · ${host.name}\n${report}`, { board: true })
   if (/采样|延迟|趋势|对比|历史/.test(text)) {
-    const key = metric && device.history.every(row => metric in row) ? metric : null
-    const status = /质量|延迟/.test(text) ? (ready ? '\n本地样例采样正常，未记录传输延迟。' : '\n设备尚未接入，当前没有上报数据。') : ''
+    if (attr) return reply(attr + '属于基础信息，当前为 ' + attrs[attr] + '，没有信号量趋势。')
+    const key = signal && device.history.every(row => signal.key in row) ? signal.key : null
+    const status = !ready ? '\n以上为历史样例，当前没有实时上报数据。'
+      : /质量|延迟/.test(text) ? '\n本地样例采样正常，未记录传输延迟。' : ''
     return reply(samples(device, key) + status)
   }
-  if (/命令|启动驱动|刷新点位/.test(text)) {
+  if (/命令|启动驱动|刷新信号量/.test(text)) {
     const commands = DEVICE_COMMANDS[device.type] || []
     const hit = commands.find(command => text.includes(command.name))
     if (hit && !/查询|查看|如何|能否/.test(text)) {
-      if (ready && hit.id === 'refresh-points') refresh(values)
+      if (hit.id === 'refresh-points') {
+        if (!ready) return reply(id + ' 尚未连接，无法刷新信号量。')
+        refresh(values)
+      }
       const result = `已在本地模拟执行 ${id} 的命令“${hit.name}”。`
       log(energy, result)
       return reply(result)
@@ -186,7 +187,7 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
     const name = text.match(/(?:增加|新增|扩展)\s*(.+?)属性/)?.[1]?.trim() || '过温阈值'
     const fields = energy.extraAttrs[device.type] ??= []
     if (!fields.includes(name)) fields.push(name)
-    return reply(`已为 ${device.type} 增加行业属性“${name}”，可在 ${id} 的设备详情中查看。`)
+    return reply(`已为 ${device.type} 增加行业属性“${name}”，可在 ${id} 的基础信息中查看。`)
   }
   if (/规则/.test(text)) {
     if (/启用|创建|新增|设置|配置/.test(text)) {
@@ -213,9 +214,20 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
   }
   if (/告警|事件|工单|负责人/.test(text) || alarm) return reply(report)
   if (attr) return reply(`${id} 的${attr}为 ${attrs[attr]}。`)
-  if (metric) return reply(`${id} 的${metricLabel(metric)}（${metric}）${valueOf(metric)}。${ready ? '本地样例点位，质量正常。' : '请先接入设备。'}`)
-  if (point) return reply(`${id} 未找到该点位，请选择测量值或设备属性。`)
-  if (/属性/.test(text)) return reply([...Object.entries(attrs).map(([name, value]) => name + ' ' + value), ...(energy.extraAttrs[device.type] || [])].join('\n'))
-  const summary = Object.keys(values).map(key => metricLabel(key) + ' ' + valueOf(key)).join('，')
+  if (/基础信息|基本信息|属性/.test(text)) {
+    return reply(id + ' 基础信息\n' + Object.entries(attrs).map(([name, value]) => name + '  ' + value).join('\n'))
+  }
+  if (/额定容量|额定功率|仓位数/.test(text)) return reply(id + ' 的基础信息中未配置该参数。')
+  if (signal) {
+    const quality = signal.value === null ? '请检查设备接入和在线状态。' : '通信质量良好。'
+    return reply(id + ' 的' + signal.name + '（' + signal.key + '）' + signal.display + '。' + quality)
+  }
+  if (field) return reply(id + ' 未找到该字段，请查看信号量或基础信息。')
+  if (/信号量|测点|点位|测量值/.test(text)) {
+    const lines = signals.map(row => row.name + '（遥测 · ' + row.type + '）' +
+      (row.value === null ? '未上报，单位 ' + row.unit : row.display))
+    return reply(id + ' 共 ' + signals.length + ' 个信号量\n' + lines.join('\n'))
+  }
+  const summary = signals.map(row => row.name + ' ' + row.display).join('，')
   return reply(`${sitePath(host)} → ${device.name}（${deviceStatus(energy, device)}）\n${summary}。\n${report}`)
 }

@@ -2,7 +2,7 @@
 import {computed,nextTick,onBeforeUnmount,onMounted,ref} from 'vue'
 import Icon from './Icon.vue'
 import {agents,documents,models} from './catalog'
-import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,metricLabel,metricUnit} from './energy'
+import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,signalRows} from './energy'
 
 const props = defineProps({session:Object,energy:Object})
 const emit = defineEmits(['send'])
@@ -146,7 +146,7 @@ defineExpose({fill, showPreview, onboard, focus})
         <button title="移除智能体" aria-label="移除智能体" @click="s.agent=null"><Icon name="close" :size="14"/></button>
       </span>
       <span v-if="device">
-        <button title="查看点位" @click="open('points',$event.currentTarget)"><Icon name="devices" :size="16"/>{{ device.name }}<Icon name="chevronDown" :size="13"/></button>
+        <button title="查看信号量" @click="open('signals',$event.currentTarget)"><Icon name="devices" :size="16"/>{{ device.name }}<Icon name="chevronDown" :size="13"/></button>
         <button title="取消关联设备" aria-label="取消关联设备" @click="s.deviceId=''"><Icon name="close" :size="14"/></button>
       </span>
       <span v-for="(f,i) in s.files" :key="i" class="filename" :title="f.name+' · 仅本地演示，文件不会上传'">
@@ -231,12 +231,14 @@ defineExpose({fill, showPreview, onboard, focus})
           <small v-if="!groups.length">没有匹配的设备</small>
         </template>
       </template>
-      <template v-else-if="menu==='points' && device">
-        <header>{{ device.name }} <small>选择点位提问</small></header>
-        <button v-for="(v,k) in energy.metrics[device.id]" :key="k" class="choice" @click="fill('读取 '+device.id+' 的'+metricLabel(k))">
-          <span>{{ metricLabel(k) }}</span>{{ energy.onboarded.has(device.id) ? v+' '+metricUnit(k) : '未上报' }}
+      <template v-else-if="menu==='signals' && device">
+        <header>{{ device.name }} <small>选择信号量提问</small></header>
+        <button v-for="row in signalRows(energy,device.id)" :key="row.key" class="choice" @click="fill('读取 '+device.id+' 的'+row.name)">
+          <span>{{ row.name }}<small>遥测 · {{ row.type }}</small></span>{{ row.display }}
         </button>
-        <button v-for="item in ['属性','命令','事件']" :key="item" class="choice" @click="fill('查看 '+device.id+' '+item)">{{ item }}<Icon name="chevronRight" :size="15"/></button>
+        <div class="device-links">
+          <button v-for="item in ['基础信息','命令','事件']" :key="item" @click="fill('查看 '+device.id+' '+item)">{{ item }}<Icon name="chevronRight" :size="14"/></button>
+        </div>
       </template>
       <template v-else-if="menu==='onboard'">
         <header>设备接入引导 <small>本地演示</small></header>
@@ -294,6 +296,8 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .picker .choice {gap:10px; justify-content:space-between; width:100%; text-align:left; padding:9px 10px; border-radius:9px}
 .choice span {flex:1}
 .choice svg {color:var(--accent)}
+.device-links {display:flex; justify-content:space-between; border-top:1px solid var(--line); margin-top:5px; padding-top:6px}
+.device-links button {padding:7px 6px; gap:3px; border-radius:7px; font-size:13px; color:var(--accent)}
 @media(max-width:760px){
   .tool span {display:none}.tool {padding:0 5px}.tools {gap:4px}.tool.model {font-size:13px}
 }

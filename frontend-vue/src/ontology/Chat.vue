@@ -3,7 +3,7 @@ import {nextTick, onMounted, ref} from 'vue'
 import Composer from './Composer.vue'
 import Icon from './Icon.vue'
 import EnergyFlow from './EnergyFlow.vue'
-import {answerQuestion,metricLabel,metricUnit} from './energy'
+import {answerQuestion,signalRows} from './energy'
 import {prompts} from './catalog'
 
 const props = defineProps({session:Object, energy:Object})
@@ -47,9 +47,9 @@ onMounted(bottom)
           </div>
           <h3><span><Icon name="bot" :size="18"/></span>{{ agent || '能源管家' }}<small>{{ model }} · 模拟回答</small></h3>
           <div class="reply">{{ answer.text }}</div>
-          <div class="metrics" v-if="answer.board">
-            <span v-for="(value,key) in energy.metrics[answer.deviceId]" :key="key">
-              {{ metricLabel(key) }}<b>{{ energy.onboarded.has(answer.deviceId) ? value+' '+metricUnit(key) : '未上报' }}</b>
+          <div class="metrics" v-if="answer.board" aria-label="设备信号量">
+            <span v-for="row in signalRows(energy,answer.deviceId)" :key="row.key">
+              {{ row.name }}<b>{{ row.display }}</b>
             </span>
           </div>
           <div class="links">
