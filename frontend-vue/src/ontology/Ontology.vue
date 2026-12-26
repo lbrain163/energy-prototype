@@ -30,7 +30,7 @@ let sequence = 0
 function newSession(example) {
   const session = {
     id: ++sequence, name:'新会话', draft:'', model:models[0], agent:null, deviceId:'',
-    files:[], messages:[], example:!!example
+    files:[], references:[], messages:[], example:!!example
   }
   if (example) {
     session.name = example.name

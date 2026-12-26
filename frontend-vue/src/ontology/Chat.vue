@@ -17,11 +17,13 @@ function send(text) {
   if (!question) return
   if (!s.messages.length) s.name = prompts.find(p=>p.text===question)?.name || question.slice(0,36)
   const answer = answerQuestion(props.energy,question,s.deviceId,s.agent?.id)
-  s.messages.push({question, answer, agent:s.agent?.name, model:s.model.name, attachments:s.files.map(f=>f.name)})
+  s.messages.push({question, answer, agent:s.agent?.name, model:s.model.name,
+    attachments:s.files.map(f=>f.name), references:s.references})
   if (answer.deviceId) s.deviceId = answer.deviceId
   s.example = false
   s.draft = ''
   s.files = []
+  s.references = []
   nextTick(() => {
     bottom()
     if (answer.onboard) composer.value.onboard()
@@ -34,8 +36,15 @@ onMounted(bottom)
   <div class="chat-screen" :class="{home:!s.messages.length}">
     <div v-if="s.messages.length" ref="log" class="log" role="log" aria-label="对话记录">
       <div class="thread">
-        <article v-for="({question,agent,attachments,model,answer},i) in s.messages" :key="i">
-          <div class="question">{{ question }}<small v-for="(file,j) in attachments" :key="j"><Icon name="clip" :size="15"/> {{ file }} · 仅本地</small></div>
+        <article v-for="({question,agent,attachments,references,model,answer},i) in s.messages" :key="i">
+          <div class="question">
+            {{ question }}
+            <small v-for="(file,j) in attachments" :key="j"><Icon name="clip" :size="15"/> {{ file }} · 仅本地</small>
+            <details v-for="doc in references" :key="doc.id">
+              <summary><Icon name="book" :size="15"/> {{ doc.name }} · 知识库</summary>
+              {{ doc.text }}
+            </details>
+          </div>
           <h3><span><Icon name="bot" :size="18"/></span>{{ agent || '能源管家' }}<small>{{ model }} · 模拟回答</small></h3>
           <div class="reply">{{ answer.text }}</div>
           <div class="metrics" v-if="answer.board">
@@ -73,7 +82,7 @@ onMounted(bottom)
       <template v-if="!s.messages.length">
         <div class="suggestions" aria-label="快捷问题">
           <button v-for="p in prompts" :key="p.name"
-                  @mouseenter="composer.showPreview(p.text)" @mouseleave="composer.showPreview('')"
+                  @mousemove="composer.showPreview(p.text)" @mouseleave="composer.showPreview('')"
                   @focus="composer.showPreview(p.text)" @blur="composer.showPreview('')" @click="composer.fill(p.text)">
             <Icon :name="p.icon" :style="{color:p.color}"/>{{ p.name }}
           </button>
@@ -104,6 +113,8 @@ header p {text-align:center; color:#72819d; margin:13px 0 clamp(24px,4vh,43px); 
 article {margin-bottom:32px}
 .question {white-space:pre-wrap; width:fit-content; max-width:84%; margin-left:auto; background:#eff1ff; border-radius:17px 17px 3px 17px; padding:12px 20px; color:#2a3463}
 .question small {display:block; color:#667392; margin-top:5px}
+.question details {margin-top:5px; font-size:13px; color:#526080}
+.question summary {cursor:pointer; color:var(--accent)}
 h3 {display:flex; align-items:center; gap:9px; font-size:15px; margin:23px 0 9px}
 h3 span {display:grid; place-items:center; width:29px; height:29px; border-radius:10px; background:linear-gradient(125deg,#547ffd,#7752ee); color:white}
 h3 small,.notice {font-size:12px; color:var(--muted); font-weight:400}

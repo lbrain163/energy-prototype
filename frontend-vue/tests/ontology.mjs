@@ -64,14 +64,41 @@ try {
   assert.equal(await el('.picker .choice').count(),3)
   await picker('Qwen-Plus')
   const requestCount = requests.length
-  const upload = page.waitForEvent('filechooser')
+  const originalDraft = await draft.inputValue()
+  const reference = '储能柜过温处置规范'
+  const addReference = async () => {
+    await click('添加附件')
+    await click('知识库')
+    await page.getByPlaceholder('搜索知识库资料').fill('过温')
+    await picker(reference)
+    assert.ok((await el('.context').innerText()).includes(reference))
+    assert.equal(await draft.inputValue(), originalDraft)
+  }
+  let fileDialogs = 0
+  page.on('filechooser', () => fileDialogs++)
+  for (const dismiss of [() => page.keyboard.press('Escape'), () => el('.brand strong').click()]) {
+    await click('添加附件')
+    assert.ok(await button('本地文件').isVisible() && await button('知识库').isVisible())
+    await dismiss()
+    await button('本地文件').waitFor({state:'hidden'})
+    assert.ok(await button('知识库').isHidden())
+  }
+  await addReference()
+  await click('移除引用 ' + reference)
+  assert.ok(!(await el('.context').innerText()).includes(reference))
   await click('添加附件')
+  assert.equal(fileDialogs, 0)
+  const upload = page.waitForEvent('filechooser')
+  await click('本地文件')
   await (await upload).setFiles(['电量.csv','台账.txt'].map(name=>({name,mimeType:'text/plain',buffer:Buffer.from('demo')})))
   await click('移除附件 台账.txt')
   assert.equal(await el('.filename').count(),1)
+  await addReference()
+  assert.equal(fileDialogs, 1)
   await send.click()
   assert.equal(requests.length,requestCount)
   assert.match(await el('.question').innerText(),/电量.csv/)
+  assert.ok((await el('.question').innerText()).includes(reference))
   assert.match(await el('.thread h3').innerText(),/设备诊断智能体.*Qwen-Plus/s)
   assert.match(await el('.reply').innerText(),/WO2290/)
   await click('搜索会话')
@@ -84,7 +111,7 @@ try {
     await draft.press('Enter')
     assert.match(await el('.reply').innerText(),text)
   }
-  console.log('通过 · 首屏、预览和草稿、会话、智能体、模型、本地附件、四条快捷问答')
+  console.log('通过 · 首屏、预览和草稿、会话、智能体、模型、本地附件与知识库引用、四条快捷问答')
 
   await click('新建会话')
   await click('关联设备')

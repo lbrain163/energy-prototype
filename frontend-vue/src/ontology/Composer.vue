@@ -1,7 +1,7 @@
 <script setup>
 import {computed,nextTick,onBeforeUnmount,onMounted,ref} from 'vue'
 import Icon from './Icon.vue'
-import {agents,models} from './catalog'
+import {agents,documents,models} from './catalog'
 import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,metricLabel,metricUnit} from './energy'
 
 const props = defineProps({session:Object,energy:Object})
@@ -16,6 +16,8 @@ const groups = computed(() => SITES.map(site => ({
   ...site, devices: DEVICES.filter(d => d.siteId===site.id && match([site.name,site.id,d.id,d.name].join(' ')))
 })).filter(site => site.devices.length))
 const availableAgents = computed(() => agents.filter(a => match(a.name + a.info)))
+const availableDocs = computed(() => documents.filter(doc => match(doc.name + doc.text)))
+const adding = computed(() => menu.value==='sources' || menu.value==='knowledge')
 const deviceTemplate = ref('ESS-02')
 let atIndex = -1, selection = [0,0]
 
@@ -33,7 +35,7 @@ function reposition() {
   const width = popup.value.offsetWidth
   const above = rect.top - 16
   const below = window.innerHeight - rect.bottom - 16
-  const up = below < 335 && above > below
+  const up = menu.value==='sources' ? above >= popup.value.offsetHeight : below < 335 && above > below
   const left = Math.min(window.innerWidth - width - 10, Math.max(10, rect.left - 8))
   position.value = {
     left:left+'px', top:up ? 'auto' : rect.bottom+8+'px',
@@ -48,7 +50,11 @@ function open(kind, target, index = -1) {
   filter.value = ''
   anchor.value = target
   menu.value = kind
-  nextTick(() => {reposition(); search.value?.focus()})
+  nextTick(() => {
+    reposition()
+    if (kind==='sources') popup.value?.querySelector('button')?.focus({preventScroll:true})
+    else search.value?.focus()
+  })
 }
 function dismiss(e) {
   if (!popup.value?.contains(e.target) && !anchor.value?.contains(e.target)) close()
@@ -83,6 +89,15 @@ function showPreview(text) {
     draft.value.setSelectionRange(...selection)
   }
   preview.value = text
+}
+function selectFiles() {
+  close()
+  pick.value.click()
+}
+function cite(doc) {
+  if (!s.references.some(item => item.id===doc.id)) s.references.push(doc)
+  close()
+  focus()
 }
 function attach(e) {
   for (const file of e.target.files) {
@@ -126,7 +141,7 @@ defineExpose({fill, showPreview, onboard, focus})
 
 <template>
   <div ref="box" class="composer" @keydown="keydown">
-    <div v-if="s.agent || s.deviceId || s.files.length" class="context">
+    <div v-if="s.agent || s.deviceId || s.files.length || s.references.length" class="context">
       <span v-if="s.agent"><Icon name="bot" :size="16"/>@{{ s.agent.name }}
         <button title="移除智能体" aria-label="移除智能体" @click="s.agent=null"><Icon name="close" :size="14"/></button>
       </span>
@@ -138,12 +153,17 @@ defineExpose({fill, showPreview, onboard, focus})
         <Icon name="clip" :size="15"/><b>{{ f.name }}</b>
         <button :aria-label="'移除附件 '+f.name" title="移除附件" @click="s.files.splice(i,1)"><Icon name="close" :size="14"/></button>
       </span>
+      <span v-for="(doc,i) in s.references" :key="doc.id" class="reference" :title="doc.text">
+        <Icon name="book" :size="16"/><b>{{ doc.name }}</b>
+        <button :aria-label="'移除引用 '+doc.name" title="移除引用" @click="s.references.splice(i,1)"><Icon name="close" :size="14"/></button>
+      </span>
     </div>
     <textarea id="draft" ref="draft" rows="3" aria-label="输入问题" :value="preview || s.draft" :class="{preview}"
               placeholder="输入你的问题，或使用 @ 关联智能体、设备…" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
     <div class="tools">
       <input type="file" ref="pick" hidden multiple @change="attach">
-      <button class="add" title="添加附件（仅本机）" aria-label="添加附件" @click="pick.click()"><Icon name="plus" :size="21"/></button>
+      <button class="add" title="添加附件" aria-label="添加附件" :aria-expanded="adding"
+              @click="adding ? close() : open('sources',$event.currentTarget)"><Icon name="plus" :size="21"/></button>
       <button data-mention class="tool" title="@ 关联智能体" aria-label="关联智能体" @click="open('agents',$event.currentTarget)">
         <Icon name="at" :size="19"/><span>智能体</span>
       </button>
@@ -161,8 +181,26 @@ defineExpose({fill, showPreview, onboard, focus})
       </button>
     </div>
 
-    <div v-if="menu" ref="popup" class="picker" :style="position" @keydown.esc.stop="close();focus()">
-      <template v-if="menu==='models'">
+    <div v-if="menu" ref="popup" class="picker" :class="{sources:menu==='sources'}" :style="position" @keydown.esc.stop="close();focus()">
+      <template v-if="menu==='sources'">
+        <button @click="selectFiles" @keydown.down.prevent="$event.currentTarget.nextElementSibling.focus()">
+          <Icon name="upload" :size="19"/>本地文件
+        </button>
+        <button @click="open('knowledge',anchor)" @keydown.up.prevent="$event.currentTarget.previousElementSibling.focus()">
+          <Icon name="book" :size="19"/>知识库
+        </button>
+      </template>
+      <template v-else-if="menu==='knowledge'">
+        <header>知识库<small>本地示例</small></header>
+        <input v-model="filter" ref="search" aria-label="搜索知识库资料" placeholder="搜索知识库资料"
+               @keydown.enter.prevent="!$event.isComposing && availableDocs.length===1 && cite(availableDocs[0])">
+        <button v-for="doc in availableDocs" :key="doc.id" class="choice" :title="doc.text" @click="cite(doc)">
+          <Icon name="book"/><span>{{ doc.name }}</span>
+          <Icon v-if="s.references.some(item => item.id===doc.id)" name="check"/>
+        </button>
+        <small v-if="!availableDocs.length">没有匹配的资料</small>
+      </template>
+      <template v-else-if="menu==='models'">
         <header>可用模型 <small>模拟数据</small></header>
         <button v-for="m in models" :key="m.id" class="choice" :aria-pressed="s.model.id===m.id" @click="choose('model',m)">
           <Icon name="model"/><span>{{ m.name }}<small>{{ m.info }}</small></span><Icon v-if="s.model.id===m.id" name="check"/>
@@ -242,7 +280,10 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .context span {gap:6px; color:var(--accent); font-size:13px; padding:5px 8px; border-radius:8px; background:var(--wash); max-width:100%}
 .context button {gap:5px}
 .context .filename {background:#f2f5fa; color:#52617e}
-.filename b {overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:210px; font-weight:500}
+.filename b,.reference b {overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:210px; font-weight:500}
+.add[aria-expanded=true] {background:var(--wash); color:var(--accent); border-color:#c6cbff}
+.picker.sources {width:184px; padding:6px; border-radius:13px; color:#202531}
+.sources button {width:100%; gap:11px; padding:10px 12px; border-radius:8px; font-size:15px}
 .picker {position:fixed; z-index:20; overflow:auto; width:min(300px,calc(100vw - 20px)); border:1px solid var(--line); border-radius:16px; background:white; padding:10px; box-shadow:0 10px 40px #14275520; text-align:left}
 .picker header {font-weight:600; padding:6px 2px 10px; gap:6px}
 .picker header>:last-child {margin-left:auto}

@@ -1,4 +1,13 @@
+import {SAMPLE_SOP, TECH_DOCS} from './energy'
+
 // 本地演示目录。接入 OpenAPI 后，在此处映射平台返回的模型和智能体。
+export const documents = [
+  {id:'sop', name:'储能柜过温处置规范', text:SAMPLE_SOP},
+  ...Object.entries(TECH_DOCS).map(([id,text]) => ({
+    id, name:text.split('\n')[0].replace(/^技术文档：/, ''), text
+  }))
+]
+
 export const models = [
   {id: 'deepseek-v3', name: 'DeepSeek-V3', info: '深度求索 · 通用问答'},
   {id: 'qwen-plus', name: 'Qwen-Plus', info: '通义千问 · 文档与长文本'},

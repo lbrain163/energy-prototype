@@ -3,6 +3,8 @@ const paths = {
   search: 'M17 10.5a6.8 6.8 0 1 1-13.6 0 6.8 6.8 0 0 1 13.6 0ZM15.4 15.5l5.3 5.3',
   chevronDown: 'm6 9 6 6 6-6', chevronRight:'m9 6 6 6-6 6',
   plus:'M12 4v16M4 12h16', close:'m6 6 12 12M6 18 18 6',
+  upload:'M4 20h16M12 15V3m-5 5 5-5 5 5',
+  book:'M12 6Q9 3 3 4a1 1 0 0 0-1 1v13q6-1 10 2 4-3 10-2V5a1 1 0 0 0-1-1q-6-1-9 2v14',
   check:'m4 12 5 5L20 6', arrowRight:'M4 12h16m-7-7 7 7-7 7', up:'M12 20V4m-7 7 7-7 7 7',
   panel:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16m7-11-3 3 3 3',
   work:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
