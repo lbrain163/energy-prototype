@@ -9,10 +9,10 @@ import {askKnowledge,knowledge,recordKnowledge,downloadDocument} from './knowled
 import {saveMemory,preferences} from './preferences.js'
 import {recall} from './recall.js'
 
-const props = defineProps({session:Object, energy:Object, device:Object, alarm:Object, project:Object, library:Object})
+const props = defineProps({session:Object, energy:Object, device:Object, alarm:Object, project:Object, library:Object, workbench:Object})
 const emit = defineEmits(['device','ops'])
 const s = props.session
-const context = computed(() => props.project || props.library)
+const context = computed(() => props.project || props.library || props.workbench)
 const embedded = computed(() => !!(props.device || context.value))
 const exists = id => knowledge.docs.some(doc=>doc.id===id)
 const saved = question => preferences.memories.some(item=>item.text===question)
@@ -27,6 +27,7 @@ async function download(source) {
 }
 function getAnswer(question, refs) {
   if (props.library) return askKnowledge(question, refs.length ? refs : props.library.docs)
+  if (props.workbench) return props.workbench.answer(question,s.messages.at(-1)?.answer.contextQuestion)
   if (props.project) return props.project.answer(question)
   const localAnswer = () => answerQuestion(props.energy,question,s.deviceId,s.agent?.id,!!props.device)
   if (props.device) return localAnswer()
@@ -107,11 +108,12 @@ onMounted(bottom)
       <span :data-state="status">{{ status }}</span>
     </div>
     <div v-else-if="context" class="bound-device">
-      <Icon :name="library ? 'knowledge' : 'projects'" :size="17"/><strong :title="context.name">{{ context.name }}</strong><span>{{ context.scope }}</span>
+      <Icon :name="workbench ? 'workbench' : library ? 'knowledge' : 'projects'" :size="17"/><strong :title="context.name">{{ context.name }}</strong><span>{{ context.scope }}</span>
     </div>
     <div v-if="embedded && !s.messages.length" class="device-welcome">
       <h3><span><Icon name="bot" :size="18"/></span>能源管家</h3>
       <p v-if="library">在当前范围检索原文，回答下方可查看和下载引用资料。</p>
+      <p v-else-if="workbench">可以直接询问「{{ workbench.range }}」的指标和变化，也可以点击图表上的对话图标提问。</p>
       <p v-else-if="project">可以问我这个项目的用能、设备和告警情况。</p>
       <p v-else>{{ alarm ? '已关联告警与设备，可查看触发原因和处置进度。' : '已关联当前设备，你可以直接提问。' }}</p>
       <button v-for="prompt in context ? context.prompts : devicePrompts" :key="prompt" @click="composer.fill(prompt)">
@@ -181,7 +183,7 @@ onMounted(bottom)
         <p>从设备监测到告警处置，随时解答你的能源业务问题</p>
       </header>
       <small v-if="error" role="alert">{{ error }}</small>
-      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :library-docs="library?.docs" @send="send"/>
+      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs" @send="send"/>
       <template v-if="!embedded && !s.messages.length">
         <div class="suggestions" aria-label="快捷问题">
           <button v-for="p in prompts" :key="p.name"

@@ -12,7 +12,7 @@ function open(view) {
 
 <template>
   <nav class="desk-menu" aria-label="工作台导航">
-    <button :aria-current="desk.view==='gallery'" @click="open('gallery')"><Icon name="work"/>模板中心</button>
+    <button :aria-current="desk.view==='gallery' || desk.view.startsWith('preview-')" @click="open('gallery')"><Icon name="work"/>模板中心</button>
     <button :aria-current="desk.view==='mine'" @click="open('mine')"><Icon name="folder"/>我的工作台<small>{{ desk.boards.length }}</small></button>
     <h3>快捷访问</h3>
     <button v-for="item in desk.boards" :key="item.id" :title="item.name" :aria-current="desk.view===item.id" @click="open(item.id)">

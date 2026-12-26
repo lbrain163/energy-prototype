@@ -6,7 +6,7 @@ import {knowledge} from './knowledge.js'
 import {preferences} from './preferences.js'
 import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,signalRows} from './energy'
 
-const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean,projectMode:Boolean,libraryDocs:Array})
+const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
 const emit = defineEmits(['send'])
 const s = props.session
 const compact = computed(() => props.fixedDevice || props.projectMode)
@@ -174,7 +174,7 @@ defineExpose({fill, showPreview, onboard, focus})
       </span>
     </div>
     <textarea id="draft" ref="draft" rows="3" aria-label="输入问题" :value="preview || s.draft" :class="{preview}"
-              :placeholder="libraryDocs ? '针对所选知识提问…' : projectMode ? '询问当前项目，@ 关联智能体…' : fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
+              :placeholder="boardMode ? '询问当前工作台的数据…' : libraryDocs ? '针对所选知识提问…' : projectMode ? '询问当前项目，@ 关联智能体…' : fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
     <div class="tools">
       <input type="file" ref="pick" hidden multiple @change="attach">
       <button class="add" title="添加附件" aria-label="添加附件" :aria-expanded="adding"

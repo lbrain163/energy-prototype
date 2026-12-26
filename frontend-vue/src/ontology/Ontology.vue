@@ -9,6 +9,7 @@ import ProjectDetail from './ProjectDetail.vue'
 import { projectList } from './projects.js'
 import WorkbenchPanel from './WorkbenchPanel.vue'
 import WorkbenchDetail from './WorkbenchDetail.vue'
+import { desk, openDesk, templateFor } from './workbench.js'
 import {initKnowledge} from './knowledge.js'
 import KnowledgePanel from './KnowledgePanel.vue'
 import KnowledgeDetail from './KnowledgeDetail.vue'
@@ -39,6 +40,15 @@ const collapsed = ref(compact.matches)
 const device = ref('ESS-02')
 const opsSelection = ref({ section:'events', query:'' })
 const library = reactive({ category:'', tab:'overview', documentId:'' })
+const boardSessions = reactive({})
+function boardSession(item) {
+  // 每个工作台独立保存当前页的草稿和会话，切换关联范围时重新开始。
+  const scope = item.scope.join('|')
+  if (boardSessions[item.id]?.scope !== scope) {
+    boardSessions[item.id] = {...newSession(),scope,period:item.period}
+  }
+  return boardSessions[item.id]
+}
 const librarySessions = reactive({})
 function librarySession(key) {
   librarySessions[key] ??= newSession()
@@ -82,15 +92,24 @@ const project = ref(projectList[0])
 const projectSessions = reactive(Object.fromEntries(projectList.map(({id}) =>
   [id, { ...newSession(), period:'day' }]
 )))
-// 直达链接仅记录页面和项目标识，不包含用户问答或个人资料。
+// 直达链接仅记录页面、模板和项目标识，不包含用户问答或个人资料。
 const linkedViews = ['workbench','knowledge','settings']
-watch(() => [route.query.project, route.query.view], ([id, view]) => {
+watch(() => [route.query.project, route.query.view, route.query.preview], ([id, view, preview]) => {
   const target = projectList.find(item => item.id === id)
   if (target) project.value = target
   const next = target ? 'projects' : linkedViews.includes(view) ? view : null
+  if (next==='workbench') {
+    if (templateFor(preview)) openDesk('preview-'+preview)
+    else if (desk.view.startsWith('preview-')) openDesk('gallery')
+  }
   if (next) page.value = pages.find(p => p.id === next)
   else if (linkedViews.includes(page.value.id) || page.value.id === 'projects') page.value = pages[0]
 }, {immediate:true})
+watch(()=>desk.view, id=>{
+  if (route.query.view!=='workbench' || page.value.id!=='workbench') return
+  const preview = id.startsWith('preview-') ? id.slice(8) : undefined
+  if (route.query.preview!==preview) router.replace({query:{...route.query,preview}})
+})
 function selectProject(item) {
   project.value = item
   navigate('projects')
@@ -111,7 +130,7 @@ function navigate(id, fromRail = false) {
   const projectId = id === 'projects' ? project.value.id : undefined
   const view = linkedViews.includes(id) ? id : undefined
   if (route.query.project !== projectId || route.query.view !== view) {
-    router.replace({query:{...route.query, project:projectId, view}})
+    router.replace({query:{...route.query, project:projectId, view, preview:undefined}})
   }
   if (fromRail) collapsed.value = same ? !collapsed.value : false
   else if (compact.matches) collapsed.value = true
@@ -217,7 +236,8 @@ onBeforeUnmount(() => {
         <ProjectDetail v-if="page.id==='projects'" :project="project" :energy="energy" :session="projectSessions[project.id]"/>
         <DeviceDetail v-else-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
                       :session="deviceSessions[device]" @ops="selectOps('events',$event)"/>
-        <WorkbenchDetail v-else-if="page.id==='workbench'" :energy="energy" @project="selectProject" @device="selectDevice" @ops="selectOps"/>
+        <WorkbenchDetail v-else-if="page.id==='workbench'" :energy="energy"
+                         :get-session="boardSession" @remove="delete boardSessions[$event]" @project="selectProject" @device="selectDevice" @ops="selectOps"/>
         <KnowledgeDetail v-else-if="page.id==='knowledge'" :view="library" :energy="energy" :get-session="librarySession"/>
         <SettingsDetail v-else-if="page.id==='settings'" @use="usePrompt"/>
         <OpsDetail v-else :energy="energy" :selection="opsSelection" @update:query="opsSelection.query=$event" @select="selectOps"

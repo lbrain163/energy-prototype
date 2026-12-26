@@ -1,5 +1,8 @@
 <script>
 const paths = {
+  bars:'M3 3v18h18M8 17v-5m5 5V4m5 13V8',
+  donut:'M10 3a9 9 0 1 0 11 11h-5a4 4 0 1 1-6-6ZM14 3v7h7a9 9 0 0 0-7-7Z',
+  gauge:'M4 18a10 10 0 1 1 16 0H4Zm8-4 5-6M5 12h1m12 0h1M12 5v1',
   workbench:'M3 4h8v7H3zM15 4h6v4h-6zM3 15h8v5H3zM15 12h6v8h-6z',
   knowledge:'M12 6Q9 3 3 4a1 1 0 0 0-1 1v13q6-1 10 2 4-3 10-2V5a1 1 0 0 0-1-1q-6-1-9 2v14M5 8l4 1M5 12l4 1',
   prompt:'M4 4h16v12H9l-5 4zM8 8h8m-8 4h4',
