@@ -57,7 +57,7 @@ function openChat() {
     .catch(e => store.flash('对话模式加载失败：' + e.message))
 }
 function openOntology() {
-  location.href = '../shared/ontology-demo/index.html?from=vue'
+  router.push('/ontology')
 }
 onMounted(load)
 watch([()=>route.params.id,()=>store.catalog], async ([id,catalog]) => {

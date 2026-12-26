@@ -1,0 +1,219 @@
+<script setup>
+import {computed, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
+import Icon from './Icon.vue'
+import TopBar from './TopBar.vue'
+import Chat from './Chat.vue'
+import DevicePanel from './DevicePanel.vue'
+import DeviceDetail from './DeviceDetail.vue'
+import OpsPanel from './OpsPanel.vue'
+import OpsDetail from './OpsDetail.vue'
+import {answerQuestion, createEnergy, tick} from './energy'
+import {models} from './catalog'
+
+const energy = createEnergy()
+const pages = [
+  {id:'chat', label:'对话', pane:'工作会话'},
+  {id:'devices', label:'设备', pane:'设备目录'},
+  {id:'ops', label:'运维', pane:'运维中心'}
+]
+const page = ref(pages[0])
+const compact = window.matchMedia('(max-width: 940px)')
+const collapsed = ref(compact.matches)
+const device = ref('ESS-02')
+const section = ref('events')
+const opsQuery = ref('')
+const sessionQuery = ref('')
+const searching = ref(false)
+const sessionSearch = ref(null)
+let sequence = 0
+
+function newSession(example) {
+  const session = {
+    id: ++sequence, name:'新会话', draft:'', model:models[0], agent:null, deviceId:'',
+    files:[], messages:[], example:!!example
+  }
+  if (example) {
+    session.name = example.name
+    const answer = answerQuestion(energy, example.text)
+    session.messages.push({question:example.text, model:session.model.name, answer})
+    session.deviceId = answer.deviceId || ''
+  }
+  return session
+}
+
+const sessions = ref([
+  newSession(),
+  newSession({name:'储能柜运行看板', text:'生成 ESS-02 储能柜的运行看板'}),
+  newSession({name:'苏州光储站分时电价', text:'查看 P0088 关联的分时电价方案'}),
+  newSession({name:'光伏逆变器采样质量', text:'检查 PV-0088 的采样质量'})
+])
+const active = ref(sessions.value[0])
+const groups = computed(() => {
+  const term = sessionQuery.value.trim().toLowerCase()
+  const found = sessions.value.filter(s => s.name.toLowerCase().includes(term))
+  return [
+    {label:'本次会话', list:found.filter(s => !s.example)},
+    {label:'示例会话', list:found.filter(s => s.example)}
+  ].filter(g => g.list.length)
+})
+
+function navigate(id, fromRail = false) {
+  const same = page.value.id === id
+  page.value = pages.find(p => p.id === id)
+  if (fromRail) collapsed.value = same ? !collapsed.value : false
+  else if (compact.matches) collapsed.value = true
+}
+function toggleSessionSearch() {
+  searching.value = !searching.value
+  sessionQuery.value = ''
+  if (searching.value) nextTick(() => sessionSearch.value?.focus())
+}
+function selectSession(session) {
+  searching.value = false
+  sessionQuery.value = ''
+  active.value = session
+  navigate('chat')
+}
+function addSession() {
+  sessions.value.unshift(newSession())
+  selectSession(sessions.value[0])
+}
+function selectDevice(id) {
+  device.value = id
+  navigate('devices')
+}
+function selectOps(key, query = '') {
+  section.value = key
+  opsQuery.value = query
+  navigate('ops')
+}
+function askDevice(id, draft) {
+  active.value.deviceId = id
+  if (draft) active.value.draft = draft
+  navigate('chat')
+}
+function resize() { collapsed.value = compact.matches }
+let timer
+onMounted(() => {
+  timer = window.setInterval(() => tick(energy), 2000)
+  compact.addEventListener('change', resize)
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  compact.removeEventListener('change', resize)
+})
+</script>
+
+<template>
+  <div class="energy-ai" :class="{collapsed}">
+    <TopBar :energy="energy" :sessions="sessions" @session="selectSession" @device="selectDevice" @ops="selectOps"/>
+    <nav class="ai-rail" aria-label="智能平台">
+      <button v-for="item in pages" :key="item.id" :data-go="item.id"
+              :aria-current="page.id === item.id ? 'page' : undefined" @click="navigate(item.id,true)">
+        <Icon :name="item.id" :size="25"/>{{ item.label }}
+      </button>
+    </nav>
+    <button v-if="!collapsed" class="ai-scrim" aria-label="关闭侧栏" @click="collapsed=true"></button>
+    <aside v-show="!collapsed" class="ai-pane" :aria-label="page.pane">
+      <div class="ai-pane-head">
+        <h2>{{ page.pane }}</h2>
+        <template v-if="page.id==='chat'">
+          <button title="搜索会话" aria-label="搜索会话" @click="toggleSessionSearch">
+            <Icon name="search"/>
+          </button>
+          <button class="ai-new" title="新建会话" aria-label="新建会话" data-new-session @click="addSession">
+            <Icon name="plus" :size="21"/>
+          </button>
+        </template>
+        <button :aria-label="'收起'+page.pane" title="收起侧栏" @click="collapsed=true"><Icon name="panel" :size="19"/></button>
+      </div>
+      <div class="ai-pane-body">
+        <template v-if="page.id==='chat'">
+          <input v-if="searching" ref="sessionSearch" v-model="sessionQuery" class="ai-find-session"
+                 placeholder="搜索会话" aria-label="搜索会话" @keydown.esc="sessionQuery='';searching=false">
+          <section v-for="g in groups" :key="g.label" class="ai-sessions">
+            <h3>{{ g.label }}</h3>
+            <button v-for="s in g.list" :key="s.id" :data-session="s.id" :title="s.name"
+                    :aria-current="active.id===s.id" @click="selectSession(s)">
+              <Icon :name="s.messages.length ? 'chat' : 'edit'" :size="17"/><span>{{ s.name }}</span>
+            </button>
+          </section>
+          <p v-if="!groups.length" class="ai-no-match">未找到匹配的会话</p>
+        </template>
+        <DevicePanel v-else-if="page.id==='devices'" :energy="energy" :device-id="device" @select="selectDevice"/>
+        <OpsPanel v-else :energy="energy" :section="section" :query="opsQuery" @select="selectOps" @update:query="opsQuery=$event"/>
+      </div>
+    </aside>
+    <main class="ai-main">
+      <button v-if="collapsed" class="ai-expand" :aria-label="'展开'+page.pane" title="展开侧栏" @click="collapsed=false">
+        <Icon name="panel" :size="19"/>
+      </button>
+      <Chat v-if="page.id==='chat'" :key="active.id" :energy="energy" :session="active"
+            @device="selectDevice" @ops="selectOps('events',$event)"/>
+      <div v-else :key="page.id" class="ai-details">
+        <DeviceDetail v-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
+                      @chat="askDevice" @ops="selectOps('events',$event)"/>
+        <OpsDetail v-else :energy="energy" :section="section" v-model:query="opsQuery" @select="selectOps"
+                   @device="selectDevice" @chat="askDevice"/>
+      </div>
+    </main>
+  </div>
+</template>
+
+<style>
+.energy-ai {
+  --accent:#5455e7; --line:#e6eaf2; --muted:#758198; --ink:#18243e; --wash:#eff0ff;
+  --bar:66px; --rail:76px; --pane:248px;
+  display:grid; grid-template-rows:var(--bar) minmax(0,1fr);
+  grid-template-columns:var(--rail) var(--pane) minmax(0,1fr); height:100vh; height:100dvh;
+  overflow:hidden; isolation:isolate; position:relative; background:white; color:var(--ink);
+  font:14px/1.5 "PingFang SC","Microsoft Yahei",Arial,sans-serif; -webkit-font-smoothing:antialiased
+}
+.energy-ai.collapsed {grid-template-columns:var(--rail) 0 minmax(0,1fr)}
+.energy-ai *, .energy-ai ::before, .energy-ai ::after {box-sizing:border-box}
+:where(.energy-ai) :where(button,input,textarea,select) {padding:0; margin:0; border:0; color:inherit; background:none; font:inherit}
+:where(.energy-ai) :where(button) {cursor:pointer}
+:where(.energy-ai) :where(button:disabled) {cursor:not-allowed}
+.energy-ai :focus-visible {outline:2px solid #898af4; outline-offset:2px}
+.energy-ai svg {flex:none; vertical-align:middle}
+.energy-ai button {touch-action:manipulation}
+.energy-ai .ai-rail {grid-area:2/1; display:flex; flex-direction:column; align-items:center; gap:13px; padding-top:19px; border-right:1px solid var(--line); background:white}
+.ai-rail button {width:calc(100% - 16px); height:69px; display:grid; place-content:center; justify-items:center; gap:5px; border-radius:13px; font-size:13px; font-weight:550; color:#55637e}
+.ai-rail button:hover,.ai-pane-head button:hover,.ai-sessions button:hover,.ai-expand:hover {background:#f0f2fc; color:var(--accent)}
+.ai-rail [aria-current],.ai-sessions [aria-current=true] {color:var(--accent); background:#eaebff; font-weight:600}
+.ai-pane {grid-area:2/2; background:#f8f9fc; display:flex; flex-direction:column; border-right:1px solid var(--line); min-height:0}
+.ai-pane-head {display:flex; align-items:center; gap:5px; padding:19px 13px 12px 18px}
+.ai-pane-head h2 {font-size:16px; font-weight:650; margin:0 auto 0 0}
+.ai-pane-head button,.ai-expand {display:grid; place-items:center; width:29px; height:29px; border-radius:8px; color:#67748c}
+.ai-pane-head .ai-new {background:#e8e9ff; color:var(--accent)}
+.ai-pane-head .ai-new:hover {background:#dcdeff}
+.ai-pane-body {min-height:0; overflow:auto; padding:2px 12px 24px; scrollbar-width:thin}
+.ai-pane-body:has(> .ops-panel, > .device-browser) {padding-inline:0}
+.ai-sessions h3 {font-weight:500; color:var(--muted); font-size:12px; margin:10px 9px 8px}
+.ai-sessions+.ai-sessions {margin-top:26px}
+.ai-sessions button {display:flex; align-items:center; gap:10px; width:100%; padding:11px 10px; border-radius:9px; text-align:left; color:#49556d; margin-bottom:4px}
+.ai-sessions span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ai-sessions button:not([aria-current=true]) svg {color:#7f8ca5}
+.ai-find-session {background:white; border:1px solid var(--line); border-radius:8px; padding:7px 10px; width:100%; font-size:13px}
+.ai-no-match {color:var(--muted); text-align:center}
+.ai-main {position:relative; grid-area:2/3; min-width:0; min-height:0}
+.ai-expand {position:absolute; left:14px; top:14px; transform:scaleX(-1); z-index:3; background:white; border:1px solid var(--line)}
+.ai-details {height:100%; overflow:auto; background:#f7f9fd}
+.collapsed .ai-details {padding-left:36px}
+.ai-scrim {display:none}
+@media(max-width:1150px){.energy-ai{--pane:226px;--rail:66px}.ai-pane-head{gap:3px}}
+@media(max-width:940px){
+  .energy-ai {--bar:60px;--pane:0px;--rail:62px}
+  .ai-pane {grid-area:auto; position:absolute; inset:var(--bar) auto 0 var(--rail); width:min(264px,calc(100vw - var(--rail))); z-index:8; box-shadow:10px 0 42px #233a6214}
+  .ai-scrim {display:block; position:absolute; inset:var(--bar) 0 0 var(--rail); background:#25315440; z-index:7}
+}
+@media(max-width:620px){
+  .energy-ai,.energy-ai.collapsed {--bar:54px; --rail:0px; grid-template-rows:var(--bar) minmax(0,1fr) 60px}
+  .energy-ai .ai-rail {grid-area:3/1/4/4; flex-direction:row; justify-content:space-around; gap:0; border-top:1px solid var(--line); padding:0; border-right:none}
+  .ai-rail button {height:100%; width:30%; font-size:12px; gap:2px; border-radius:0}
+  .ai-rail button svg {width:22px; height:22px}
+  .ai-pane,.ai-scrim {bottom:60px}
+  .ai-expand {left:8px; top:9px}
+  .collapsed .ai-details {padding:38px 0 0}
+}
+</style>

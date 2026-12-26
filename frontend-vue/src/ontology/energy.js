@@ -1,0 +1,221 @@
+import { reactive } from 'vue'
+import {
+  ALARMS, CUSTOMERS, DEVICE_COMMANDS, DEVICES, PRICE_PLANS, PROJECTS,
+  PROTOCOL_LIBRARY, QUALITY_ISSUES, SAMPLE_SOP, SITES, WORK_ORDERS
+} from '../../../shared/ontology-demo/data.js'
+
+export * from '../../../shared/ontology-demo/data.js'
+
+const measures = {
+  capacityKwh: ['额定容量', 'kWh'], soc: ['SOC', '%'], powerKw: ['功率', 'kW'],
+  tempC: ['柜温', '℃'], capacityKw: ['额定功率', 'kW'], irr: ['辐照度', 'W/m²'],
+  outputKw: ['输出功率', 'kW'], slotCount: ['仓位数', '个']
+}
+export const metricLabel = key => measures[key]?.[0] ?? key
+export const metricUnit = key => measures[key]?.[1] ?? ''
+const byId = (items, id) => items.find(item => item.id === id)
+const alarmsOf = id => ALARMS.filter(alarm => alarm.deviceCode === id)
+const orderOf = alarm => WORK_ORDERS.find(order => order.alarmId === alarm?.id)
+const overheatRule = '柜温超过 40℃ 生成过温告警'
+
+export function createEnergy() {
+  return reactive({
+    alarmStatus: Object.fromEntries(ALARMS.map(alarm => [alarm.id, alarm.status])),
+    rules: { 'ESS-02': overheatRule },
+    links: { 'ESS-02': 'WO2290' },
+    onboarded: new Set(['ESS-02', 'PV-0088']),
+    metrics: Object.fromEntries(DEVICES.map(device => [device.id, { ...device.metrics }])),
+    extraAttrs: {},
+    logs: ['本地模拟已就绪，ESS-02、PV-0088 已接入。']
+  })
+}
+
+export function deviceStatus(energy, device) {
+  if (!device.online) return '离线'
+  return alarmsOf(device.id).some(alarm => energy.alarmStatus[alarm.id] === '待处理') ? '异常' : '在线'
+}
+
+// 仅变更当前实例的模拟读数，保留原始历史样本用于趋势对比。
+function refresh(values) {
+  if (values.tempC != null) values.tempC = values.tempC >= 45 ? 41.2 : +(values.tempC + 0.1).toFixed(1)
+  else if (values.outputKw != null) values.outputKw = +(values.outputKw + 0.1).toFixed(1)
+  else if (values.powerKw != null) values.powerKw = +(values.powerKw + 0.2).toFixed(1)
+}
+
+export function tick(energy) {
+  for (const device of DEVICES) {
+    if (device.online && energy.onboarded.has(device.id)) refresh(energy.metrics[device.id])
+  }
+}
+
+function log(energy, message) {
+  energy.logs.unshift(message)
+  energy.logs.splice(12)
+}
+
+function alarmLine(energy, alarm) {
+  const order = orderOf(alarm)
+  const work = order ? `${order.id} ${order.name}（${order.status}），负责人为${order.assignee}` : '暂无关联工单'
+  return `${alarm.deviceCode} · ${alarm.id} ${alarm.name}（${energy.alarmStatus[alarm.id]}），${alarm.variable} ${alarm.value}。\n${work}。`
+}
+
+function sitePath(site) {
+  const project = byId(PROJECTS, site.projectId)
+  const customer = byId(CUSTOMERS, project.customerId)
+  return [customer, project, site].map(item => `${item.id} ${item.name}`).join(' → ')
+}
+
+function relations(site) {
+  const devices = DEVICES.filter(item => item.siteId === site.id)
+  const plans = PRICE_PLANS.filter(plan => plan.siteId === site.id)
+  const issue = QUALITY_ISSUES.find(item => item.target === site.id)
+  const lines = [sitePath(site), `站点下共有 ${devices.length} 台设备。`]
+  for (const device of devices) {
+    const events = alarmsOf(device.id).map(item => [item.id, orderOf(item)?.id].filter(Boolean).join(' → '))
+    lines.push([device.name.includes(device.id) ? device.name : device.name + ' ' + device.id, ...events].join(' → '))
+  }
+  if (plans.length) lines.push(`电价方案 ${plans.map(plan => plan.id).join('、')}，谷段 ${plans[0].valley}，峰段 ${plans[0].peak}。`)
+  else lines.push('暂无分时电价方案。')
+  if (issue) lines.push(`${issue.rule}待核实，${issue.desc}。`)
+  return lines.join('\n')
+}
+
+function samples(device, key) {
+  const rows = device.history.slice(-3)
+  const lines = rows.map(({ time, ...values }) => time + '  ' + Object.entries(values)
+    .filter(([name]) => !key || name === key)
+    .map(([name, value]) => `${metricLabel(name)} ${value} ${metricUnit(name)}`).join('，'))
+  if (key && rows.length > 1) {
+    const first = rows[0][key]
+    const delta = rows.at(-1)[key] - first
+    const ratio = first ? `（${(100 * Math.abs(delta) / first).toFixed(1)}%）` : ''
+    lines.push(delta ? `末次比首次${delta > 0 ? '上升' : '下降'} ${+Math.abs(delta).toFixed(2)} ${metricUnit(key)}${ratio}。` : '末次与首次持平。')
+  }
+  return `${device.id} 最近 ${rows.length} 次历史采样\n${lines.join('\n')}`
+}
+
+const hints = {
+  diagnosis: '分析 ESS-02 的过温原因',
+  operations: '汇总当前待处理告警',
+  analysis: '对比 PV-0088 近三次采样的发电功率',
+  knowledge: '查看 P0088 的设备和业务关系'
+}
+
+export function answerQuestion(energy, text, boundDeviceId = '', agentId = '') {
+  text = text.trim()
+  if (!text) return { text: '请先输入问题。' }
+  const upper = text.toUpperCase()
+  const mentioned = item => upper.includes(item.id)
+  const site = SITES.find(item => mentioned(item) || text.includes(item.name))
+  const order = WORK_ORDERS.find(mentioned)
+  const alarm = ALARMS.find(item => mentioned(item) || item.id === order?.alarmId)
+  const explicit = DEVICES.find(mentioned) || byId(DEVICES, alarm?.deviceCode)
+  const device = explicit || byId(DEVICES, boundDeviceId)
+  const id = device?.id
+  const reply = (text, options) => ({
+    text, deviceId: id,
+    followups: [`查看 ${id} 事件`, `查询 ${id} 命令`, `生成 ${id} 运行看板`],
+    ...options
+  })
+
+  // 站点和全局汇总不应被上一次对话绑定的设备限制。
+  if (/关系|图谱|电价/.test(text) || (site && !explicit && /设备/.test(text))) {
+    const target = site || byId(SITES, device?.siteId || 'P0088')
+    return { text: relations(target), followups: DEVICES.filter(d => d.siteId === target.id).slice(0, 3).map(d => `查询 ${d.id}`) }
+  }
+  if (/待处理|汇总|全部/.test(text) && /告警|工单|事件/.test(text)) {
+    const pending = text.includes('待处理')
+    const list = ALARMS.filter(item => (!pending || energy.alarmStatus[item.id] === '待处理')
+      && (!explicit || explicit.id === item.deviceCode) && (!site || byId(DEVICES, item.deviceCode).siteId === site.id))
+    return {
+      text: [`当前共 ${list.length} 条${pending ? '待处理' : ''}告警。`, ...list.map(item => alarmLine(energy, item))].join('\n'),
+      followups: list.map(item => `排查 ${item.deviceCode} 的告警原因`)
+    }
+  }
+  if (/接入引导|开始接入|接入设备/.test(text) && !explicit) {
+    return { text: '请填写设备编号、连接信息或粘贴铭牌、技术文档。', onboard: true }
+  }
+  if (/处置规范|巡检周期|SOP/i.test(text)) return { text: SAMPLE_SOP }
+  if (!device) {
+    const example = hints[agentId]
+    return {
+      text: '请用 @ 选择业务分组和设备，或在问题中写明设备编号。' + (example ? `例如“${example}”。` : ''),
+      followups: example ? [example] : Object.values(hints)
+    }
+  }
+
+  const host = byId(SITES, device.siteId)
+  const events = alarmsOf(id)
+  const report = events.map(item => alarmLine(energy, item)).join('\n') || `${id} 暂无告警事件。`
+  const values = energy.metrics[id]
+  const ready = energy.onboarded.has(id)
+  const valueOf = key => ready ? `${values[key]} ${metricUnit(key)}` : '未上报'
+  const attrs = { 设备编码: id, 对象类型: device.type, 通信协议: device.protocol, 点位编号: device.pointNo || '未设置' }
+  const point = upper.split(id + '.')[1]?.match(/^[\w\u4e00-\u9fa5]+/)?.[0]
+  const match = name => point ? point === name.toUpperCase() : upper.includes(name.toUpperCase())
+  const metric = Object.keys(values).sort((a, b) => metricLabel(b).length - metricLabel(a).length)
+    .find(key => match(key) || match(metricLabel(key)))
+  const attr = Object.keys(attrs).find(match)
+
+  if (!point && /铭牌|文档|接入|设备编码[：:]|接口说明/.test(text)) {
+    const protocol = PROTOCOL_LIBRARY.find(item => upper.replace(/\s/g, '').includes(item.name.toUpperCase().replace(/\s/g, '')))
+    energy.onboarded.add(id)
+    const result = `已在本地模拟接入 ${id}，协议 ${protocol?.name || device.protocol}，点位已对齐。`
+    log(energy, result)
+    return reply(`${result}\n${sitePath(host)} → ${device.name}（${device.type}）`)
+  }
+  if (/看板|数据大屏/.test(text)) return reply(`${device.name} 运行看板 · ${host.name}\n${report}`, { board: true })
+  if (/采样|延迟|趋势|对比|历史/.test(text)) {
+    const key = metric && device.history.every(row => metric in row) ? metric : null
+    const status = /质量|延迟/.test(text) ? (ready ? '\n本地样例采样正常，未记录传输延迟。' : '\n设备尚未接入，当前没有上报数据。') : ''
+    return reply(samples(device, key) + status)
+  }
+  if (/命令|启动驱动|刷新点位/.test(text)) {
+    const commands = DEVICE_COMMANDS[device.type] || []
+    const hit = commands.find(command => text.includes(command.name))
+    if (hit && !/查询|查看|如何|能否/.test(text)) {
+      if (ready && hit.id === 'refresh-points') refresh(values)
+      const result = `已在本地模拟执行 ${id} 的命令“${hit.name}”。`
+      log(energy, result)
+      return reply(result)
+    }
+    const commandNames = commands.map(command => command.name)
+    return reply(`${id} 可用命令有${commandNames.join('、')}。`, { commandNames })
+  }
+  if (/扩展|二开|增加.+属性|新增.+属性/.test(text)) {
+    const name = text.match(/(?:增加|新增|扩展)\s*(.+?)属性/)?.[1]?.trim() || '过温阈值'
+    const fields = energy.extraAttrs[device.type] ??= []
+    if (!fields.includes(name)) fields.push(name)
+    return reply(`已为 ${device.type} 增加行业属性“${name}”，可在 ${id} 的设备详情中查看。`)
+  }
+  if (/规则/.test(text)) {
+    if (/启用|创建|新增|设置|配置/.test(text)) {
+      energy.rules[id] = device.type === 'StorageCabinet' ? overheatRule : '关键运行指标越限时生成告警'
+      return reply(`${id} 已启用规则“${energy.rules[id]}”。`)
+    }
+    return reply(energy.rules[id] ? `${id} 当前规则为“${energy.rules[id]}”。` : `${id} 尚未配置告警规则。`)
+  }
+  if (/联动/.test(text)) {
+    const linked = orderOf(events[0])
+    if (!linked) return reply(`${id} 暂无可联动的工单。`)
+    energy.links[id] = linked.id
+    return reply(`已联动 ${id} → ${events[0].id} → ${linked.id}。`)
+  }
+  if (/排障|故障|原因|排查|处置|过温|诊断/.test(text)) {
+    if (id !== 'ESS-02') return reply(report)
+    const first = device.history.at(-3)
+    const last = device.history.at(-1)
+    return reply([
+      report,
+      `近三次采样中，柜温从 ${first.tempC}℃ 升至 ${last.tempC}℃，超过 40℃ 阈值。功率同期从 ${first.powerKw} kW 升至 ${last.powerKw} kW。`,
+      '负荷上升可能与升温有关，现有数据不足以确定根因。建议由工单负责人核对负荷和散热记录，按处置规范复核柜温并回写工单状态。'
+    ].join('\n'))
+  }
+  if (/告警|事件|工单|负责人/.test(text) || alarm) return reply(report)
+  if (attr) return reply(`${id} 的${attr}为 ${attrs[attr]}。`)
+  if (metric) return reply(`${id} 的${metricLabel(metric)}（${metric}）${valueOf(metric)}。${ready ? '本地样例点位，质量正常。' : '请先接入设备。'}`)
+  if (point) return reply(`${id} 未找到该点位，请选择测量值或设备属性。`)
+  if (/属性/.test(text)) return reply([...Object.entries(attrs).map(([name, value]) => name + ' ' + value), ...(energy.extraAttrs[device.type] || [])].join('\n'))
+  const summary = Object.keys(values).map(key => metricLabel(key) + ' ' + valueOf(key)).join('，')
+  return reply(`${sitePath(host)} → ${device.name}（${deviceStatus(energy, device)}）\n${summary}。\n${report}`)
+}

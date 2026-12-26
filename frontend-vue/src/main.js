@@ -7,6 +7,7 @@ const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     {path: '/', redirect: '/login'},
+    {path: '/ontology', component: () => import('./ontology/Ontology.vue')},
     {path: '/:id', component: Workspace},
     {path: '/:invalid(.*)*', redirect: '/p1'}
   ]
