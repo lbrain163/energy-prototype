@@ -174,7 +174,7 @@ defineExpose({fill, showPreview, onboard, focus})
       </span>
     </div>
     <textarea id="draft" ref="draft" rows="3" aria-label="输入问题" :value="preview || s.draft" :class="{preview}"
-              :placeholder="boardMode ? '询问当前工作台的数据…' : libraryDocs ? '针对所选知识提问…' : projectMode ? '询问当前项目，@ 关联智能体…' : fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
+              :placeholder="s.scenario ? '继续追问「'+s.scenario.name+'」…' : boardMode ? '询问当前工作台的数据…' : libraryDocs ? '针对所选知识提问…' : projectMode ? '询问当前项目，@ 关联智能体…' : fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
     <div class="tools">
       <input type="file" ref="pick" hidden multiple @change="attach">
       <button class="add" title="添加附件" aria-label="添加附件" :aria-expanded="adding"
@@ -185,7 +185,7 @@ defineExpose({fill, showPreview, onboard, focus})
       <button v-if="fixedDevice" class="tool" title="查看信号量" aria-label="查看信号量" @click="open('signals',$event.currentTarget)">
         <Icon name="activity" :size="18"/>
       </button>
-      <button v-else-if="!projectMode" class="tool" data-devices title="关联设备或接入新设备" aria-label="关联设备" @click="open('devices',$event.currentTarget)">
+      <button v-else-if="!projectMode && (!s.scenario || s.scenario.deviceId)" class="tool" data-devices title="关联设备或接入新设备" aria-label="关联设备" @click="open('devices',$event.currentTarget)">
         <Icon name="devices" :size="18"/><span>设备</span>
       </button>
       <button v-if="!compact" class="tool" aria-label="选择提示词" title="提示词库" @click="open('prompts',$event.currentTarget)">

@@ -4,12 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import TopBar from './TopBar.vue'
 import Chat from './Chat.vue'
+import SessionPanel from './SessionPanel.vue'
+import {examples, loadExample} from './sessionExamples.js'
 import ProjectPanel from './ProjectPanel.vue'
 import ProjectDetail from './ProjectDetail.vue'
 import { projectList } from './projects.js'
 import WorkbenchPanel from './WorkbenchPanel.vue'
 import WorkbenchDetail from './WorkbenchDetail.vue'
-import { desk, openDesk, templateFor } from './workbench.js'
+import { activeBoard, desk, openDesk, templateFor } from './workbench.js'
 import {initKnowledge} from './knowledge.js'
 import KnowledgePanel from './KnowledgePanel.vue'
 import KnowledgeDetail from './KnowledgeDetail.vue'
@@ -19,7 +21,7 @@ import DevicePanel from './DevicePanel.vue'
 import DeviceDetail from './DeviceDetail.vue'
 import OpsPanel from './OpsPanel.vue'
 import OpsDetail from './OpsDetail.vue'
-import {answerQuestion, createEnergy, DEVICES, tick} from './energy'
+import {createEnergy, DEVICES, SITES, tick} from './energy'
 import {models} from './catalog'
 
 const route = useRoute()
@@ -66,26 +68,23 @@ const searching = ref(false)
 const sessionSearch = ref(null)
 let sequence = 0
 
-function newSession(example, deviceId = '') {
-  const session = {
-    id: deviceId || ++sequence, name:'新会话', draft:'', model:models[0], agent:null, deviceId,
-    files:[], references:[], messages:[], example:!!example
+function newSession(scenario, deviceId = '') {
+  return {
+    id:deviceId || ++sequence, name:scenario?.name || '新会话', draft:'', model:models[0], agent:null,
+    deviceId:scenario?.deviceId || deviceId, files:[], references:[], messages:[], example:!!scenario, scenario
   }
-  if (example) {
-    session.name = example.name
-    const answer = answerQuestion(energy, example.text)
-    session.messages.push({question:example.text, model:session.model.name, answer})
-    session.deviceId = answer.deviceId || ''
-  }
-  return session
 }
 
-const sessions = ref([
-  newSession(),
-  newSession({name:'储能柜运行看板', text:'生成 ESS-02 储能柜的运行看板'}),
-  newSession({name:'苏州光储站分时电价', text:'查看 P0088 关联的分时电价方案'}),
-  newSession({name:'光伏逆变器采样质量', text:'检查 PV-0088 的采样质量'})
-])
+const sessions = ref([newSession(), ...examples.map(scene=>newSession(scene))])
+// 用户追问时保留当前会话和草稿状态，同时把未修改的示例放回原位。
+function continueExample(session) {
+  const index = sessions.value.indexOf(session)
+  if (index<0 || !session.example) return
+  sessions.value[index] = newSession(session.scenario)
+  session.example = false
+  session.name = session.messages.at(-1).question.slice(0,36)
+  sessions.value.unshift(session)
+}
 // 设备页签的草稿、消息和附件按设备隔离，切换设备或页面后仍可继续。
 const deviceSessions = ref(Object.fromEntries(DEVICES.map(({id}) => [id, newSession(null, id)])))
 const project = ref(projectList[0])
@@ -115,22 +114,30 @@ function selectProject(item) {
   navigate('projects')
 }
 const active = ref(sessions.value[0])
-const groups = computed(() => {
-  const term = sessionQuery.value.trim().toLowerCase()
-  const found = sessions.value.filter(s => s.name.toLowerCase().includes(term))
-  return [
-    {label:'本次会话', list:found.filter(s => !s.example)},
-    {label:'示例会话', list:found.filter(s => s.example)}
-  ].filter(g => g.list.length)
-})
+function openExample(scene) {
+  if (scene.project) {
+    projectSessions[scene.project].period = scene.period
+    return selectProject(projectList.find(p=>p.id===scene.project))
+  }
+  if (scene.board) {
+    openDesk('preview-'+scene.board)
+    boardSession(activeBoard.value).period = scene.period
+    return navigate('workbench')
+  }
+  if (scene.group==='ops') return selectOps('events',scene.deviceId || SITES.find(s=>s.id===scene.alarmScope)?.name || '')
+  if (scene.deviceId) return selectDevice(scene.deviceId)
+  const source = active.value.messages[0]?.answer.sources?.[0]
+  if (source) openLibrary(source)
+}
 
 function navigate(id, fromRail = false) {
   const same = page.value.id === id
   page.value = pages.find(p => p.id === id)
   const projectId = id === 'projects' ? project.value.id : undefined
   const view = linkedViews.includes(id) ? id : undefined
-  if (route.query.project !== projectId || route.query.view !== view) {
-    router.replace({query:{...route.query, project:projectId, view, preview:undefined}})
+  const preview = id==='workbench' && activeBoard.value?.preview ? activeBoard.value.kind : undefined
+  if (route.query.project !== projectId || route.query.view !== view || route.query.preview !== preview) {
+    router.replace({query:{...route.query, project:projectId, view, preview}})
   }
   if (fromRail) collapsed.value = same ? !collapsed.value : false
   else if (compact.matches) collapsed.value = true
@@ -141,6 +148,7 @@ function toggleSessionSearch() {
   if (searching.value) nextTick(() => sessionSearch.value?.focus())
 }
 function selectSession(session) {
+  loadExample(session,energy)
   searching.value = false
   sessionQuery.value = ''
   active.value = session
@@ -209,14 +217,7 @@ onBeforeUnmount(() => {
         <template v-if="page.id==='chat'">
           <input v-if="searching" ref="sessionSearch" v-model="sessionQuery" class="ai-find-session"
                  placeholder="搜索会话" aria-label="搜索会话" @keydown.esc="sessionQuery='';searching=false">
-          <section v-for="g in groups" :key="g.label" class="ai-sessions">
-            <h3>{{ g.label }}</h3>
-            <button v-for="s in g.list" :key="s.id" :data-session="s.id" :title="s.name"
-                    :aria-current="active.id===s.id" @click="selectSession(s)">
-              <Icon :name="s.messages.length ? 'chat' : 'edit'" :size="17"/><span>{{ s.name }}</span>
-            </button>
-          </section>
-          <p v-if="!groups.length" class="ai-no-match">未找到匹配的会话</p>
+          <SessionPanel :sessions="sessions" :active="active" :query="sessionQuery" @select="selectSession"/>
         </template>
         <ProjectPanel v-else-if="page.id==='projects'" :current="project.id" @select="selectProject"/>
         <DevicePanel v-else-if="page.id==='devices'" :energy="energy" :device-id="device" @select="selectDevice"/>
@@ -231,7 +232,7 @@ onBeforeUnmount(() => {
         <Icon name="panel" :size="19"/>
       </button>
       <Chat v-if="page.id==='chat'" :key="active.id" :energy="energy" :session="active"
-            @device="selectDevice" @ops="selectOps('events',$event)"/>
+            @continue-example="continueExample" @open-example="openExample" @device="selectDevice" @ops="selectOps('events',$event)"/>
       <div v-else :key="page.id" class="ai-details" :class="{ 'device-view':page.id === 'devices', 'project-view':page.id === 'projects' }">
         <ProjectDetail v-if="page.id==='projects'" :project="project" :energy="energy" :session="projectSessions[project.id]"/>
         <DeviceDetail v-else-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
@@ -267,8 +268,8 @@ onBeforeUnmount(() => {
 .energy-ai .ai-rail {grid-area:2/1; display:flex; flex-direction:column; align-items:center; gap:clamp(3px,1.2vh,13px); overflow-y:auto; scrollbar-width:thin; padding:14px 0; border-right:1px solid var(--line); background:white}
 .ai-rail [data-go=settings] {margin-top:auto}
 .ai-rail button {flex:none; width:calc(100% - 14px); height:clamp(56px,8.75vh,69px); display:grid; place-content:center; justify-items:center; gap:5px; border-radius:13px; font-size:13px; font-weight:550; color:#55637e}
-.ai-rail button:hover,.ai-pane-head button:hover,.ai-sessions button:hover,.ai-expand:hover {background:#f0f2fc; color:var(--accent)}
-.ai-rail [aria-current],.ai-sessions [aria-current=true] {color:var(--accent); background:#eaebff; font-weight:600}
+.ai-rail button:hover,.ai-pane-head button:hover,.ai-expand:hover {background:#f0f2fc; color:var(--accent)}
+.ai-rail [aria-current] {color:var(--accent); background:#eaebff; font-weight:600}
 .ai-pane {grid-area:2/2; background:#f8f9fc; display:flex; flex-direction:column; border-right:1px solid var(--line); min-height:0}
 .ai-pane-head {display:flex; align-items:center; gap:5px; padding:19px 13px 12px 18px}
 .ai-pane-head h2 {font-size:16px; font-weight:650; margin:0 auto 0 0}
@@ -277,13 +278,7 @@ onBeforeUnmount(() => {
 .ai-pane-head .ai-new:hover {background:#dcdeff}
 .ai-pane-body {min-height:0; overflow:auto; padding:2px 12px 24px; scrollbar-width:thin}
 .ai-pane-body:has(> .ops-panel, > .device-browser) {padding-inline:0}
-.ai-sessions h3 {font-weight:500; color:var(--muted); font-size:12px; margin:10px 9px 8px}
-.ai-sessions+.ai-sessions {margin-top:26px}
-.ai-sessions button {display:flex; align-items:center; gap:10px; width:100%; padding:11px 10px; border-radius:9px; text-align:left; color:#49556d; margin-bottom:4px}
-.ai-sessions span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.ai-sessions button:not([aria-current=true]) svg {color:#7f8ca5}
 .ai-find-session {background:white; border:1px solid var(--line); border-radius:8px; padding:7px 10px; width:100%; font-size:13px}
-.ai-no-match {color:var(--muted); text-align:center}
 .ai-main {position:relative; grid-area:2/3; min-width:0; min-height:0}
 .ai-expand {position:absolute; left:14px; top:14px; transform:scaleX(-1); z-index:3; background:white; border:1px solid var(--line)}
 .ai-details {height:100%; overflow:auto; background:#f7f9fd}

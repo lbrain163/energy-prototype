@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
+import { sessionKeywords } from './sessionExamples.js'
 import { knowledge } from './knowledge.js'
 import { projectList } from './projects.js'
 import { ALARMS, DEVICES, SITES, WORK_ORDERS } from './energy'
@@ -19,7 +20,7 @@ const pending = computed(() => ALARMS.filter(a => props.energy.alarmStatus[a.id]
 const results = computed(() => {
   const term = query.value.trim().toLowerCase()
   const groups = [
-    props.sessions.map(s => ({ icon:'chat', type:'会话', title:s.name, session:s, more:s.messages.map(m => m.question).join(' ') })),
+    props.sessions.map(s => ({ icon:'chat', type:s.example?'示例会话':'会话', title:s.name, session:s, more:sessionKeywords(s) })),
     projectList.map(project => ({icon:'projects', type:'项目', title:project.name, project, id:project.id,
       more:[project.type,project.description,project.id === 'hospital' ? '五莲县人民医院' : ''].join(' ')})),
     DEVICES.map(d => ({ icon:'devices', type:'设备', title:d.name, id:d.id, more:SITES.find(s => s.id === d.siteId)?.name })),
@@ -28,7 +29,12 @@ const results = computed(() => {
     knowledge.docs.map(doc => ({icon:'knowledge',type:'知识文件',id:doc.id,title:doc.name,doc}))
   ]
   if (!term) return groups.flatMap(group => group.slice(0, 2))
-  const rank = item => !item.doc && item.id?.toLowerCase() === term ? 0 : item.title.toLowerCase().includes(term) ? 1 : 2
+  const rank = item => {
+    const title = item.title.toLowerCase()
+    if ((!item.doc && item.id?.toLowerCase()===term) || title===term) return 0
+    if (title.includes(term)) return item.session?.example ? 2 : 1
+    return item.session?.example ? 4 : 3
+  }
   return groups.flat().filter(item => [item.title, item.doc ? '' : item.id, item.more].join(' ').toLowerCase().includes(term))
     .sort((a, b) => rank(a) - rank(b))
 })

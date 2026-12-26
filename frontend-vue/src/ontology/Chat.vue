@@ -8,10 +8,14 @@ import {prompts} from './catalog'
 import {askKnowledge,knowledge,recordKnowledge,downloadDocument} from './knowledge.js'
 import {saveMemory,preferences} from './preferences.js'
 import {recall} from './recall.js'
+import {exampleAnswer} from './sessionExamples.js'
 
 const props = defineProps({session:Object, energy:Object, device:Object, alarm:Object, project:Object, library:Object, workbench:Object})
-const emit = defineEmits(['device','ops'])
+const emit = defineEmits(['device','ops','continue-example','open-example'])
 const s = props.session
+const scene = s.scenario
+const usesDocs = scene?.group==='knowledge' || !!scene?.site
+const target = scene && (usesDocs ? '查看原文' : {projects:'查看项目',devices:'查看设备',ops:'查看运维',workbench:'打开工作台'}[scene.group])
 const context = computed(() => props.project || props.library || props.workbench)
 const embedded = computed(() => !!(props.device || context.value))
 const exists = id => knowledge.docs.some(doc=>doc.id===id)
@@ -40,6 +44,7 @@ function getAnswer(question, refs) {
     }
     return answer
   }
+  if (scene) return exampleAnswer(s,props.energy,question,knowledge.docs)
   const memory = recall(question)
   if (memory.text) return memory
   const answer = localAnswer()
@@ -81,7 +86,7 @@ function send(text) {
   if (!s.messages.length) s.name = prompts.find(p=>p.text===question)?.name || question.slice(0,36)
   const refs = s.references.filter(doc=>exists(doc.id))
   const answer = getAnswer(question, refs)
-  if (refs.length || props.library) {
+  if (refs.length || props.library || usesDocs) {
     const ids = [...refs,...(answer.sources || [])].map(doc=>doc.id)
     recordKnowledge(ids, !!props.library || !embedded.value, props.library?.category)
   }
@@ -89,7 +94,7 @@ function send(text) {
   s.messages.push({question, answer, agent:s.agent?.name, model:s.model.name,
     attachments:s.files.map(f=>f.name), references:refs})
   if (!embedded.value && answer.deviceId) s.deviceId = answer.deviceId
-  s.example = false
+  if (s.example) emit('continue-example',s)
   s.draft = ''
   s.files = []
   s.references = []
@@ -98,11 +103,18 @@ function send(text) {
     if (answer.onboard) composer.value.onboard()
   })
 }
-onMounted(bottom)
+onMounted(()=>{ if (!s.example) bottom() })
 </script>
 
 <template>
-  <div class="chat-screen" :class="{home:!embedded && !s.messages.length, embedded}">
+  <div class="chat-screen" :class="{home:!embedded && !s.messages.length, embedded, sample:!!scene}">
+    <div v-if="scene" class="scene">
+      <div>
+        <span><Icon :name="scene.group" :size="16"/>{{ scene.label }}</span>
+        <strong>{{ scene.name }}</strong>
+        <button @click="emit('open-example',scene)">{{ target }}<Icon name="arrowRight" :size="15"/></button>
+      </div>
+    </div>
     <div v-if="device" class="bound-device">
       <Icon name="devices" :size="17"/><strong>{{ device.name }}</strong>
       <span :data-state="status">{{ status }}</span>
@@ -153,12 +165,12 @@ onMounted(bottom)
               <small v-if="row.range">正常范围 {{ row.range }}</small>
             </span>
           </div>
-          <div v-if="!embedded || i === s.messages.length - 1" class="links">
+          <div v-if="(!scene && !embedded) || i === s.messages.length - 1" class="links">
             <button v-if="!embedded && !references?.length" class="remember" :disabled="saved(question)" @click="remember(question)" title="将这条提问加入个人会话记忆">
               <Icon name="memory" :size="15"/>{{ saved(question) ? '已记住' : '记住这条提问' }}
             </button>
             <button v-if="!device && answer.deviceId" @click="emit('device',answer.deviceId)"><Icon name="devices" :size="15"/>设备详情</button>
-            <button v-if="!device && answer.deviceId" @click="emit('ops',answer.deviceId)"><Icon name="ops" :size="15"/>查看运维</button>
+            <button v-if="!device && answer.deviceId && scene?.group!=='ops'" @click="emit('ops',answer.deviceId)"><Icon name="ops" :size="15"/>查看运维</button>
             <button v-for="cmd in answer.commandNames" :key="cmd" @click="composer.fill('执行 '+answer.deviceId+' 命令 '+cmd)">{{ cmd }}</button>
             <button v-for="p in answer.followups" :key="p" @click="composer.fill(p)">{{ device ? p.replace(' '+device.id+' ', '') : p }}</button>
           </div>
@@ -205,6 +217,26 @@ onMounted(bottom)
   display:block; overflow:auto;
   background:radial-gradient(ellipse at 36% 13%,#edf5ff80,transparent 49%),
              radial-gradient(ellipse at 79% 20%,#f1edff8a,transparent 45%),linear-gradient(#fafbff,#fff 78%)
+}
+.scene { border-bottom:1px solid var(--line); background:#fbfcff }
+.scene>div,.scene span,.scene button { display:flex; align-items:center; gap:7px }
+.scene>div { width:min(850px,calc(100% - 108px)); margin:auto; min-height:58px; gap:14px }
+.scene span { color:var(--accent); font-size:13px; font-weight:550; flex:none }
+.scene strong { font-size:15px; font-weight:600; border-left:1px solid #dae1ec; padding-left:14px }
+.scene button { color:var(--accent); margin-left:auto; font-size:13px; white-space:nowrap; padding:6px 0 }
+.scene button:hover { color:#3636bb }
+.sample .log { padding-top:22px; line-height:1.7; font-size:14px }
+.sample article { margin-bottom:24px }
+.sample h3 { margin-top:14px }
+.sample .question { padding:10px 15px }
+@container(max-width:640px) {
+  .scene>div { width:auto; margin:0 12px 0 44px; min-height:50px; gap:8px }
+  .scene strong { font-size:13px; padding-left:7px }
+  .scene button { font-size:12px }
+}
+@container(max-width:430px) {
+  .scene span { display:none }
+  .scene strong { border:none }
 }
 .chat-center,.thread {width:min(850px,calc(100% - 88px)); margin:0 auto}
 .home .chat-center {padding:clamp(48px,calc(23vh - 91px),190px) 0 40px}
