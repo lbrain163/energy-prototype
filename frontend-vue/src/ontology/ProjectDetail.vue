@@ -1,4 +1,5 @@
 <script setup>
+import MetricSelect from './MetricSelect.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import Chat from './Chat.vue'
@@ -13,6 +14,10 @@ const period = computed(() => props.session.period)
 const snapshot = computed(() => projectSnapshot(props.project, period.value))
 const context = computed(() => ({
   name:props.project.name, scope:periods[period.value],metrics:snapshot.value.metrics, prompts:snapshot.value.prompts,
+  operations:props.project.id==='wuhan' ? {
+    total:props.project.total, states:props.project.states, orders:props.project.orders,
+    orderTotal:props.project.orderTotal, orderDone:props.project.orderDone, completion:props.project.completion
+  } : null,
   answer:question => projectAnswer(props.project,period.value,question,props.session.messages.at(-1)?.answer.contextQuestion)
 }))
 const icons = { '用电量':'bolt', '用水量':'water', '天然气用量':'gas', '用电负荷':'activity', '用电费用':'cost', '光伏发电量':'solar', '空调用电量':'ac',
@@ -83,12 +88,8 @@ function ask(question) {
         <div class="overview">
           <div class="visual">
             <ProjectScene :project="project" :selected="selected?.id" :readings="readings" @select="select"/>
-            <label v-if="project.id === 'wuhan'" class="layer">
-              <select v-model="layer" aria-label="厂房显示指标">
-                <option v-for="(label,key) in layerOptions" :key="key" :value="key">{{ label }}</option>
-              </select>
-              <Icon name="chevronDown" :size="14"/>
-            </label>
+            <MetricSelect v-if="project.id === 'wuhan'" class="layer" v-model="layer" label="厂房显示指标"
+              :options="Object.entries(layerOptions).map(([value,label])=>({value,label}))"/>
             <button class="enlarge" aria-label="放大项目场景" @click="dialog.showModal()"><Icon name="expand" :size="17"/></button>
           </div>
           <section class="inspector" ref="inspector">
@@ -194,14 +195,10 @@ h1 { font-size:22px }
 .project-kpis small { color:#71809a; font-size:12px }
 .overview { display:grid; grid-template-columns:minmax(0,2.08fr) minmax(300px,1fr); gap:14px }
 .visual { position:relative; align-self:start; min-width:0; container:visual / inline-size }
-.layer { position:absolute; right:51px; bottom:13px }
-.layer select { display:block; appearance:none; height:30px; line-height:1; border:none; color:#354864; font-size:12px; background:white; border-radius:7px; padding:0 24px 0 10px; box-shadow:0 3px 12px #28447626; cursor:pointer }
-.layer svg { color:#546480; position:absolute; right:6px; top:50%; transform:translateY(-50%); pointer-events:none }
-.layer select:hover { background:#eef0ff; color:var(--accent) }
+.visual .layer { position:absolute; right:51px; bottom:13px; box-shadow:0 3px 12px #28447626; border-radius:7px }
 @container visual (max-width:540px) {
-  .layer { right:36px; bottom:6px }
-  .layer select { height:25px; padding:0 20px 0 6px; font-size:11px }
-  .layer svg { right:3px }
+  .visual .layer { right:36px; bottom:6px; width:90px }
+  .visual .layer :deep([role=combobox]) { height:25px; padding-inline:6px; font-size:11px }
 }
 .enlarge,.project-chat header button,dialog header button { width:30px; height:30px; display:grid; place-items:center; border-radius:8px; color:#546480 }
 .enlarge { position:absolute; bottom:13px; right:13px; background:#fff; box-shadow:0 3px 12px #28447626 }

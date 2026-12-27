@@ -1,4 +1,5 @@
 <script setup>
+import ChartTooltip from './ChartTooltip.vue'
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 const props = defineProps({
@@ -95,12 +96,15 @@ const plots = computed(() => {
     }]) : []
   }))
 })
-function seek(i) {
+const pointer = ref(null)
+function seek(i, position=null) {
+  pointer.value=position
   cursor.value = Math.max(0,Math.min(i,last.value))
 }
 function inspect(e) {
-  const pos = e.clientX-plot.value.getBoundingClientRect().left
-  seek(Math.round((pos-x(0))/stride.value))
+  const rect = plot.value.getBoundingClientRect()
+  const pos = e.clientX-rect.left
+  seek(Math.round((pos-x(0))/stride.value),{x:pos,y:e.clientY-rect.top})
 }
 const ariaValue = computed(() => {
   const i = cursor.value ?? last.value
@@ -154,12 +158,12 @@ const ariaValue = computed(() => {
           </template>
         </g>
       </svg>
-      <div v-if="cursor!=null" class="tip" :class="{start:x(cursor)>width/2}" aria-hidden="true">
+      <ChartTooltip v-if="cursor!=null" class="tip" :x="pointer?.x ?? x(cursor)" :y="pointer?.y">
         <strong>{{ labels[cursor] }}</strong>
         <div v-for="row in visible" :key="row.name">
           <i :style="{background:row.color}"/><span>{{ row.name }}</span><b>{{ reading(row.values[cursor]) }}</b>
         </div>
-      </div>
+      </ChartTooltip>
     </div>
   </div>
 </template>
@@ -179,8 +183,6 @@ const ariaValue = computed(() => {
 .plot { position:relative; height:182px; width:100%; cursor:crosshair; touch-action:pan-y; border-radius:4px }
 svg { display:block; width:100%; height:100%; pointer-events:none }
 text { fill:var(--muted); font:11px Arial,sans-serif }
-.tip { position:absolute; top:0; right:0; max-width:100%; padding:9px 12px; pointer-events:none; color:white; background:#192540f5; box-shadow:0 5px 18px #1724421c; font-size:12px; border-radius:9px }
-.tip.start { left:0; right:auto }
 .tip div { margin-top:4px }
 .tip i { flex:none; width:7px; height:7px; border-radius:50% }
 .tip span { color:#d7def2; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }

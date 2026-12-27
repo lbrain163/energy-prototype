@@ -1,4 +1,5 @@
 <script setup>
+import PanelSearch from './PanelSearch.vue'
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { equipmentImage } from './equipment'
@@ -46,11 +47,7 @@ watch(() => props.deviceId, id => {
 
 <template>
   <div class="device-browser">
-    <label class="search">
-      <Icon name="search" :size="15"/>
-      <input v-model="query" aria-label="搜索项目、站点、设备" placeholder="搜索项目、站点、设备" @keydown.esc="query = ''">
-      <button v-if="query" aria-label="清空搜索" @click="query = ''"><Icon name="close" :size="14"/></button>
-    </label>
+    <PanelSearch v-model="query" aria-label="搜索项目、站点、设备" placeholder="搜索项目、站点、设备"/>
     <div class="stats" aria-label="设备状态筛选">
       <button v-for="s in states" :key="s.name" :class="{ fault:s.name === '异常' && s.count }" :aria-pressed="s.name === filter" @click="filter = s.name">
         <strong>{{ s.count }}</strong>{{ s.name }}
@@ -89,11 +86,7 @@ watch(() => props.deviceId, id => {
 button { cursor:pointer; border-radius:7px }
 button:hover { background:#f3f5fa }
 button[aria-pressed="true"] { background:#eeefff; color:var(--accent,#5455e7) }
-.search,.group { display:flex; align-items:center; gap:6px; width:100%; min-height:34px }
-.search { border-radius:8px; padding:0 9px; border:1px solid var(--line,#e6eaf2); color:var(--muted,#758198); background:white }
-.search:focus-within { border-color:var(--accent,#5455e7) }
-.search input { flex:1; width:0; outline:none; color:#18243e }
-.search button { display:grid }
+.group { display:flex; align-items:center; gap:6px; width:100%; min-height:34px }
 .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:3px; padding:12px 0; margin-bottom:8px; border-bottom:1px solid var(--line,#e6eaf2) }
 .stats button { display:grid; justify-items:center; gap:1px; padding:5px 0; font-size:12px }
 .stats strong { font-size:17px; font-variant-numeric:tabular-nums; line-height:21px }

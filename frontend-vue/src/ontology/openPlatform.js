@@ -2,8 +2,8 @@ import {computed, reactive, ref} from 'vue'
 import {apiFetch} from '../../../shared/events.js'
 
 const key = 'energy.demo.qa-mode.v1'
-const mode = ref(false)
-try { mode.value = localStorage.getItem(key)==='open' } catch {}
+const mode = ref(true)
+try { mode.value = localStorage.getItem(key)!=='mock' } catch {}
 export const integrated = computed(()=>mode.value)
 export const platform = reactive({
   agents:[], history:[], spaces:[], docs:[], activity:[], ready:false, busy:false,
@@ -68,7 +68,10 @@ export async function connect() {
     // 先建立 HttpOnly 浏览器身份，再并行读取此身份下的资源。
     const agents=await data('agents')
     if (attempt!==generation) return
-    platform.agents=agents.map(a=>({...a,icon:'bot',info:[a.category,a.model,a.description].filter(Boolean).join(' · ')}))
+    platform.agents=agents.map(a=>{
+      const model=a.model?.toLowerCase()==='deepseek-flash' ? 'deepseek-flash' : a.model
+      return {...a,model,icon:'bot',info:[a.category,model,a.description].filter(Boolean).join(' · ')}
+    })
     platform.ready=true
     await Promise.all([
       data('sessions').then(rows=>{

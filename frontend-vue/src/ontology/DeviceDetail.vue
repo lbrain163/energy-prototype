@@ -114,7 +114,7 @@ function exportSample() {
     </nav>
 
     <div v-if="tab === '信号量'" class="tools">
-      <label class="search"><Icon name="search" :size="16"/><input v-model="query" type="search" placeholder="搜索信号量名称、编码或类型" aria-label="搜索信号量名称、编码或类型"></label>
+      <label class="search"><Icon name="search" :size="16"/><input v-model="query" type="search" placeholder="搜索信号量名称或类型" aria-label="搜索信号量名称或类型"></label>
       <div v-if="connected" class="actions">
         <span class="sync"><Icon name="activity" :size="16"/>模拟数据 · 每 2 秒刷新</span>
         <button v-if="!panel" class="btn view-trend" @click="panel = 'monitor'"><Icon name="chart" :size="16"/>打开信号监测</button>
@@ -249,12 +249,11 @@ nav small { padding:1px 5px; border-radius:5px; background:#f1f3f8; font-size:11
 .sync svg { color:#129972 }
 .search input { outline:none; width:192px; color:#18243e }
 .signal-table { border:1px solid var(--edge); border-radius:10px; background:white; overflow:auto }
-table { border-collapse:collapse; width:100%; white-space:nowrap; text-align:left }
-td,th { padding:11px 16px; font-weight:400 }
+table { border-collapse:collapse; width:100%; white-space:nowrap }
+td,th { padding:11px 16px; font-weight:400; text-align:left }
 th { background:#f7f9fc; color:#5b6981; font-size:12px }
 td { border-top:1px solid var(--edge) }
 td:first-child { font-weight:500 }
-td:last-child,th:last-child { text-align:right }
 tr:hover td { background:#fafbff }
 tr[data-abnormal="true"] td { background:#fff6f6 }
 tr[data-abnormal="true"] :is(td:first-child,td:nth-child(3),td:nth-child(4)) { color:var(--danger) }

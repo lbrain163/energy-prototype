@@ -24,7 +24,6 @@ const preview = ref(null)
     <span class="product" :style="{ '--image': imageMask }">
       <img :src="image" :alt="device.name + '示意图'">
     </span>
-    <Icon class="zoom" name="expand" :size="16"/>
   </button>
   <dialog ref="preview" :aria-label="device.name + '示意图'" @click.self="preview.close()">
     <div>
@@ -50,11 +49,6 @@ const preview = ref(null)
 .base { position:absolute; bottom:5%; width:92%; height:23%; left:4% }
 .product { position:absolute; inset:7% 9% 13% }
 .product img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 7px 6px #29467528) }
-.zoom { position:absolute; right:10px; top:10px; color:#7386a9 }
-.device-visual:hover .zoom { color:var(--accent) }
-@container (max-width:555px) {
-  .zoom { top:3px; right:3px; width:14px; height:14px; background:#ffffffdb; border-radius:3px }
-}
 .device-visual:not(.active) .trace { display:none }
 @media (prefers-reduced-motion:no-preference) {
   dialog[open] img { animation:reveal .28s ease-out }

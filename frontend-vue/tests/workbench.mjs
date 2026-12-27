@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'})
 try {
   const page = await browser.newPage({locale:'zh-CN',reducedMotion:'reduce',viewport:{width:1440,height:900}})
+  await page.addInitScript(()=>localStorage.setItem('energy.demo.qa-mode.v1','mock'))
   const url = 'http://127.0.0.1:5173/#/ontology?view=workbench'
   page.setDefaultTimeout(4500)
   const errors = []
@@ -63,7 +64,8 @@ try {
   await inspect()
   await click('用能趋势切换为折线图')
   assert.equal(await loc('[data-widget=usage] .plot rect').count(),0)
-  await loc('[aria-label=分项指标]').selectOption('2')
+  await page.getByRole('combobox',{name:'分项指标'}).click()
+  await page.getByRole('option',{name:/天然气/}).click()
   await click('询问分项趋势')
   assert.match(await loc('#draft').inputValue(),/天然气/)
   assert.match(await ask(),/武汉.*226,800/s)

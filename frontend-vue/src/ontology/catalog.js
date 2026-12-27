@@ -9,9 +9,7 @@ export const documents = [
 ]
 
 export const models = [
-  {id: 'deepseek-v3', name: 'DeepSeek-V3', info: '深度求索 · 通用问答'},
-  {id: 'qwen-plus', name: 'Qwen-Plus', info: '通义千问 · 文档与长文本'},
-  {id: 'deepseek-r1', name: 'DeepSeek-R1', info: '深度求索 · 复杂推理'}
+  {id:'deepseek-flash', name:'deepseek-flash', info:'深度求索'}
 ]
 
 export const agents = [

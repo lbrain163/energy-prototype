@@ -135,7 +135,7 @@ export async function uploadDocument(file, categoryId) {
 
 export async function removeDocument(id) {
   const doc = knowledge.docs.find(item => item.id === id)
-  if (!doc?.uploaded) throw new Error('只能移除自己上传的文件。')
+  if (!doc?.uploaded || doc.sample) throw new Error('只能移除自己上传的文件。')
   try {
     await access('readwrite', store => store.delete(id))
   } catch {
@@ -149,7 +149,7 @@ export async function removeDocument(id) {
 
 export async function downloadDocument(doc) {
   try {
-    const file = doc.uploaded ? (await access('readonly', store => store.get(doc.id)))?.file
+    const file = doc.uploaded && !doc.sample ? (await access('readonly', store => store.get(doc.id)))?.file
       : new Blob([doc.text], {type:'text/plain;charset=utf-8'})
     const a = document.createElement('a')
     a.href = URL.createObjectURL(file)

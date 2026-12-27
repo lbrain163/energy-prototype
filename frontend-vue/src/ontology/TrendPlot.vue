@@ -1,4 +1,5 @@
 <script setup>
+import ChartTooltip from './ChartTooltip.vue'
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 const props = defineProps({ points:Array, signal:Object, limits:Object, large:Boolean, markSamples:Boolean, probeTime:Number })
@@ -80,6 +81,7 @@ const path = computed(() => props.points.map((p,i) =>
   (i ? 'L' : 'M') + x(p.time).toFixed(2) + ' ' + y(p.value).toFixed(2)
 ).join(' '))
 const cursor = ref(null)
+const pointer = ref(null)
 const inspected = computed(() => cursor.value == null ? null : props.points[cursor.value])
 // 运维多图按同一时刻联动，只展示实际存在的采样点。
 watch(() => inspected.value?.time, time => emit('probe', time))
@@ -87,7 +89,9 @@ const point = computed(() => inspected.value || (props.probeTime == null
   ? null : props.points.find(p => p.time === props.probeTime)))
 watch(duration, () => { cursor.value = null })
 function inspect(event) {
-  const position = event.clientX - root.value.getBoundingClientRect().left
+  const rect = root.value.getBoundingClientRect()
+  const position = event.clientX - rect.left
+  pointer.value = {x:position,y:event.clientY - rect.top}
   const ratio = (position - left) / (right.value - left)
   const time = first.value.time + duration.value * ratio
   let nearest = 0
@@ -97,6 +101,7 @@ function inspect(event) {
   cursor.value = nearest
 }
 function stepBy(delta) {
+  pointer.value = null
   cursor.value = Math.max(0, Math.min(props.points.length - 1, (cursor.value ?? props.points.length - 1) + delta))
 }
 </script>
@@ -137,9 +142,10 @@ function stepBy(delta) {
         <circle :cx="x(point.time)" :cy="y(point.value)" r="4" :fill="'url(#' + gradient + 'stroke)'" stroke="white" stroke-width="1.5"/>
       </g>
     </svg>
-    <div v-if="point" class="tooltip" :style="{left:Math.max(83, Math.min(width-83,x(point.time)))+'px'}">
+    <ChartTooltip v-if="point" class="tooltip" :x="inspected && pointer ? pointer.x : x(point.time)"
+      :y="inspected && pointer ? pointer.y : y(point.value)">
       {{ displayTime(point.time,true) }} <strong>{{ point.value }} {{ signal.unit }}</strong>
-    </div>
+    </ChartTooltip>
   </div>
 </template>
 
@@ -148,6 +154,6 @@ function stepBy(delta) {
 svg { display:block; height:100%; width:100%; overflow:visible }
 text { font:10.5px Arial,sans-serif; fill:#727f99 }
 .limit text { fill:var(--danger); font-weight:600 }
-.tooltip { position:absolute; top:-13px; transform:translateX(-50%); color:white; background:#172442ed; border-radius:6px; padding:4px 7px; white-space:nowrap; font-size:11px; pointer-events:none }
+.tooltip {border-radius:6px; padding:4px 7px; font-size:11px}
 .tooltip strong { margin-left:4px }
 </style>

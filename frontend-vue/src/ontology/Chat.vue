@@ -288,11 +288,11 @@ onMounted(()=>{ if (!s.example) bottom() })
   .scene strong { border:none }
 }
 .chat-center,.thread {width:min(850px,calc(100% - 88px)); margin:0 auto}
-.home .chat-center {padding:clamp(48px,calc(23vh - 91px),190px) 0 40px}
+.home .chat-center {padding:clamp(22px,calc(31dvh - 181px),185px) 0 clamp(12px,calc(10dvh - 53px),40px)}
 h1 {display:flex; gap:12px; align-items:center; justify-content:center; margin:0; font-size:clamp(30px,4cqw,39px); letter-spacing:.3px; font-weight:650; line-height:1.35}
 h1 em {font-style:normal; background:linear-gradient(110deg,#416ff1,#7050ea); color:transparent; background-clip:text}
-header p {text-align:center; color:#72819d; margin:13px 0 clamp(24px,4vh,43px); font-size:16px; letter-spacing:.35px}
-.suggestions {display:flex; justify-content:center; gap:12px; margin:23px 0 0}
+header p {text-align:center; color:#72819d; margin:clamp(8px,calc(4dvh - 19px),13px) 0 clamp(18px,calc(7dvh - 28px),43px); font-size:16px; letter-spacing:.35px}
+.suggestions {display:flex; justify-content:center; gap:12px; margin:clamp(14px,calc(4dvh - 12px),23px) 0 0}
 .suggestions button,.links button {display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid #e0e6f2; border-radius:24px; padding:10px 17px; background:#ffffffd9; color:#475573; transition:background .16s, border-color .16s, box-shadow .16s}
 .suggestions button:is(:hover,:focus-visible),.links button:hover {color:var(--accent); border-color:#b3b6ff; background:#f7f8ff; box-shadow:0 3px 12px #676ced10}
 .log {overflow:auto; min-height:0; flex:1; padding:32px 0 6px; line-height:1.85; font-size:15px; overflow-wrap:anywhere}
@@ -346,12 +346,28 @@ h3 small,.notice {font-size:12px; color:var(--muted); font-weight:400}
   .suggestions button {padding:9px 3px}
   .notice {font-size:11px}
 }
-@media (max-height:750px) and (min-width:941px) {
-  .home .chat-center {padding:clamp(28px,calc(23vh - 112px),60px) 0 22px}
-  .suggestions {margin-top:19px}
+@media (max-height:730px) and (min-width:761px) {
+  .home h1 {font-size:32px}
+  .home h1 svg {width:43px;height:43px}
+  .home .suggestions button {padding-block:8px}
+  .home :deep(.composer) {padding-block:14px 12px}
+  .home :deep(#draft) {height:clamp(58px,calc(25dvh - 94px),88px)}
+  .home :deep(.context) {margin-bottom:7px}
+}
+@media (max-height:620px) and (min-width:761px) {
+  .home .chat-center {padding-block:15px 8px}
+  .home h1 {font-size:28px}
+  .home header p {margin-block:6px 14px; font-size:14px}
 }
 @container(max-width:475px) {
-  .home .chat-center {padding:47px 0 16px}
+  .home .chat-center {padding:clamp(31px,calc(20dvh - 119px),47px) 0 8px}
+  @media (max-height:800px) {
+    .home header p {margin-bottom:14px}
+    .home :deep(#draft) {height:clamp(58px,calc(35dvh - 200px),80px)}
+    .home :deep(.context) {margin-bottom:7px}
+    .home .suggestions {margin-top:13px}
+    .home .suggestions button {padding-block:7px}
+  }
 }
 .embedded { --ink:#18243e; font-size:13px; background:linear-gradient(#fafbff,#f5f7fd); color:#18243e }
 .bound-device { margin:14px; padding:10px 11px; background:white; display:flex; align-items:center; gap:7px; border:1px solid var(--line); border-radius:10px }

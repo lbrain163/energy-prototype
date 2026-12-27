@@ -45,12 +45,16 @@ function close() {
 function reposition() {
   if (!popup.value || !anchor.value) return
   const rect = anchor.value.getBoundingClientRect()
-  const width = popup.value.offsetWidth
+  const model = menu.value==='models'
+  const width = model ? rect.width : popup.value.offsetWidth
   const above = rect.top - 16
   const below = window.innerHeight - rect.bottom - 16
-  const up = menu.value==='sources' ? above >= popup.value.offsetHeight : below < 335 && above > below
-  const left = Math.min(window.innerWidth - width - 10, Math.max(10, rect.left - 8))
+  const up = model || menu.value==='sources'
+    ? above >= popup.value.offsetHeight || above > below
+    : below < 335 && above > below
+  const left = Math.min(window.innerWidth - width - 10, Math.max(10, model ? rect.left : rect.left - 8))
   position.value = {
+    width:model ? width+'px' : undefined,
     left:left+'px', top:up ? 'auto' : rect.bottom+8+'px',
     bottom:up ? window.innerHeight-rect.top+8+'px' : 'auto',
     maxHeight:(up ? above : below)+'px'
@@ -65,7 +69,7 @@ function open(kind, target, index = -1) {
   menu.value = kind
   nextTick(() => {
     reposition()
-    if (kind==='sources') popup.value?.querySelector('button')?.focus({preventScroll:true})
+    if (kind==='sources' || kind==='models') popup.value?.querySelector('button')?.focus({preventScroll:true})
     else search.value?.focus()
   })
 }
@@ -201,11 +205,8 @@ defineExpose({fill, showPreview, onboard, focus})
       <button v-if="!compact" class="tool" aria-label="选择提示词" title="提示词库" @click="open('prompts',$event.currentTarget)">
         <Icon name="prompt" :size="18"/><span>提示词</span>
       </button>
-      <button v-if="integrated" class="tool model live-model" :title="platformAgent?.info || '请选择智能体'" @click="open('agents',$event.currentTarget)">
-        <Icon name="bot" :size="18"/><b>{{ platformAgent?.model || (platformAgent ? '平台模型' : '选择智能体') }}</b><Icon name="chevronDown" :size="13"/>
-      </button>
-      <button v-else class="tool model" title="选择模型（演示）" aria-label="选择模型" @click="open('models',$event.currentTarget)">
-        <Icon name="model" :size="19"/>{{ s.model.name }}<Icon name="chevronDown" :size="13"/>
+      <button class="tool model" title="选择大模型" aria-label="选择模型" :aria-expanded="menu==='models'" @click="open('models',$event.currentTarget)">
+        <Icon name="model" :size="18"/><b>{{ s.model.name }}</b><Icon name="chevronDown" :size="13"/>
       </button>
       <span class="voice" title="语音转文字暂未接入">
         <button disabled aria-label="语音转文字暂未接入"><Icon name="mic" :size="21"/></button>
@@ -219,7 +220,7 @@ defineExpose({fill, showPreview, onboard, focus})
     </div>
 
     <Teleport to=".energy-ai" :disabled="!compact">
-    <div v-if="menu" ref="popup" class="picker" :class="{sources:menu==='sources'}" :style="position" @keydown.esc.stop="close();focus()">
+    <div v-if="menu" ref="popup" class="picker" :class="{sources:menu==='sources','model-picker':menu==='models'}" :style="position" @keydown.esc.stop="close();focus()">
       <template v-if="menu==='sources'">
         <button @click="selectFiles" @keydown.down.prevent="$event.currentTarget.nextElementSibling.focus()">
           <Icon name="upload" :size="19"/>本地文件
@@ -248,9 +249,9 @@ defineExpose({fill, showPreview, onboard, focus})
         <small v-if="!availableDocs.length">没有匹配的资料</small>
       </template>
       <template v-else-if="menu==='models'">
-        <header>可用模型 <small>模拟数据</small></header>
+        <header>可用模型</header>
         <button v-for="m in models" :key="m.id" class="choice" :aria-pressed="s.model.id===m.id" @click="choose('model',m)">
-          <Icon name="model"/><span>{{ m.name }}<small>{{ m.info }}</small></span><Icon v-if="s.model.id===m.id" name="check"/>
+          <span>{{ m.name }}</span><Icon v-if="s.model.id===m.id" name="check" :size="15"/>
         </button>
       </template>
       <template v-else-if="menu==='agents' || menu==='devices'">
@@ -301,7 +302,7 @@ defineExpose({fill, showPreview, onboard, focus})
 </template>
 
 <style scoped>
-.live-model b {font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:155px}
+.model b {font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .picker .choice:disabled {opacity:.65;cursor:default}
 [role=alert] {color:#b21c40;font-size:12px}
 .composer {
@@ -322,7 +323,8 @@ defineExpose({fill, showPreview, onboard, focus})
 .add {border:1px solid #dfe3ef; width:34px; border-radius:50%!important}
 .tool {padding:0 9px}
 button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:var(--accent); background:var(--wash)}
-.tool.model {margin-left:auto; color:#303e57}
+.tool.model {margin-left:auto; margin-right:clamp(6px,1.5cqw,16px); min-width:0; color:#303e57}
+.tools .model[aria-expanded=true] {color:var(--accent); background:var(--wash)}
 .model svg:first-child {color:#5967e9}
 .voice button {color:#98a2b5; width:32px; pointer-events:none}
 .voice {cursor:not-allowed}
@@ -348,6 +350,16 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .picker input,.picker select {width:calc(100% - 8px); background:#f5f7fb; padding:7px 9px; border-radius:8px; margin:2px 4px 8px; font-size:13px}
 .picker .choice {gap:10px; justify-content:space-between; width:100%; text-align:left; padding:9px 10px; border-radius:9px}
 .choice span {flex:1; overflow-wrap:anywhere}
+.picker.model-picker {padding:6px; border-radius:12px; font-size:13px; container-type:inline-size}
+.model-picker header {padding:4px 7px 7px; font-size:12px; color:var(--muted); font-weight:500}
+.model-picker .choice {padding:8px 7px; gap:4px; font-weight:500}
+@container (max-width:145px) {
+  .model-picker .choice {font-size:12px; padding-inline:4px}
+}
+@container (max-width:118px) {
+  .model-picker .choice {font-size:11px; padding-inline:1px; gap:1px}
+  .model-picker .choice svg {width:12px}
+}
 .picker .fault {color:var(--danger)}
 .choice svg {color:var(--accent)}
 .device-links {display:flex; justify-content:space-between; border-top:1px solid var(--line); margin-top:5px; padding-top:6px}
@@ -366,7 +378,7 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .compact .tools { gap:3px }
 .compact .tools button { padding:0; height:29px; width:28px }
 .compact .tool span,.compact .model svg:first-child,.compact .voice { display:none }
-.compact .tools .model { flex:1; min-width:0; width:auto; gap:2px; font-size:12px; justify-content:flex-end; margin-right:4px; white-space:nowrap }
+.compact .tools .model { flex:1; min-width:0; width:auto; gap:4px; font-size:12px; justify-content:flex-end; padding-inline:6px; margin-right:8px; white-space:nowrap }
 .compact .tools .send { width:32px; height:32px }
 .compact .tools .add { height:28px }
 .compact .context span { font-size:12px }
@@ -379,7 +391,7 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 @container (max-width:350px) {
   .tools .tool {padding:0 2px}
   .tools {gap:2px}
-  .tools .tool.model {font-size:11px;gap:1px}
+  .tools .tool.model {font-size:11px;gap:1px;margin-right:4px}
   .tools .model svg:first-child {display:none}
 }
 @container (max-width:280px) {

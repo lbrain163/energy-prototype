@@ -1,4 +1,5 @@
 <script setup>
+import PanelSearch from './PanelSearch.vue'
 import {provide,computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {integrated,platform,connect,messagesFor} from './openPlatform.js'
@@ -267,8 +268,8 @@ onBeforeUnmount(() => {
       </div>
       <div class="ai-pane-body">
         <template v-if="page.id==='chat'">
-          <input v-if="searching" ref="sessionSearch" v-model="sessionQuery" class="ai-find-session"
-                 placeholder="搜索会话" aria-label="搜索会话" @keydown.esc="sessionQuery='';searching=false">
+          <PanelSearch v-if="searching" ref="sessionSearch" v-model="sessionQuery" class="ai-find-session"
+                       placeholder="搜索会话" aria-label="搜索会话" clear-label="清空会话搜索" @keydown.esc="searching=false"/>
           <div v-if="integrated" class="remote-state">
             <span>{{ platform.busy ? '正在同步…' : platform.error || platform.historyError || '平台会话 · 当前浏览器' }}</span>
             <button :disabled="platform.busy" @click="connect">刷新</button>
@@ -340,7 +341,7 @@ onBeforeUnmount(() => {
 .ai-pane-head .ai-new:hover {background:#dcdeff}
 .ai-pane-body {min-height:0; overflow:auto; padding:2px 12px 24px; scrollbar-width:thin}
 .ai-pane-body:has(> .ops-panel, > .device-browser) {padding-inline:0}
-.ai-find-session {background:white; border:1px solid var(--line); border-radius:8px; padding:7px 10px; width:100%; font-size:13px}
+.ai-pane-body > .panel-search {margin-top:2px}
 .ai-main {position:relative; grid-area:2/3; min-width:0; min-height:0}
 .ai-expand {position:absolute; left:14px; top:14px; transform:scaleX(-1); z-index:3; background:white; border:1px solid var(--line)}
 .ai-details {height:100%; overflow:auto; background:#f7f9fd}

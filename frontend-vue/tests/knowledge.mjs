@@ -6,6 +6,7 @@ const url = 'http://127.0.0.1:5173/#/ontology'
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'})
 try {
   const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce'})
+  await page.addInitScript(()=>localStorage.setItem('energy.demo.qa-mode.v1','mock'))
   page.setDefaultTimeout(5000)
   const errors = []
   page.on('pageerror',e=>errors.push(e.message))

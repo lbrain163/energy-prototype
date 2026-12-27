@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
+import ChartTooltip from './ChartTooltip.vue'
 import { categories, knowledge } from './librarySource.js'
 import {integrated} from './openPlatform.js'
 
@@ -8,6 +9,8 @@ const props = defineProps({ docs:Array, category:String })
 const emit = defineEmits(['preview'])
 const days = ref(7)
 const focus = ref(null)
+const plot = ref(null)
+const pointer = ref(null)
 const format = n => n.toLocaleString('zh-CN')
 const pad = n => String(n).padStart(2,'0')
 const sum = list => list.reduce((a,b) => a + b, 0)
@@ -73,6 +76,7 @@ function line(key) {
 }
 function inspect(e) {
   const rect = e.currentTarget.getBoundingClientRect()
+  pointer.value = { x:e.clientX-rect.left, y:e.clientY-rect.top }
   focus.value=Math.min(days.value-1,Math.max(0,Math.round((e.clientX-rect.left)/rect.width*(days.value-1))))
 }
 const tickLabels = computed(()=> days.value === 7 ? [0,1,2,3,4,5,6] : [0,5,10,15,20,25,29])
@@ -96,7 +100,7 @@ const tickLabels = computed(()=> days.value === 7 ? [0,1,2,3,4,5,6] : [0,5,10,15
             <button v-for="d in [7,30]" :key="d" @click="days=d;focus=null" :aria-pressed="days===d">近{{ d }}天</button>
           </div>
         </header>
-        <div class="plot" role="slider" tabindex="0" aria-label="查看每日引用与问答次数" aria-valuemin="1"
+        <div ref="plot" class="plot" role="slider" @keydown="pointer=null" tabindex="0" aria-label="查看每日引用与问答次数" aria-valuemin="1"
           :aria-valuemax="days" :aria-valuenow="(focus ?? days-1)+1"
           :aria-valuetext="rows[focus ?? days-1].label+' 引用 '+rows[focus ?? days-1].refs+' 问答 '+rows[focus ?? days-1].chats"
           @pointermove="inspect" @pointerdown="inspect" @pointerleave="$event.pointerType!=='touch' && (focus=null)"
@@ -115,8 +119,10 @@ const tickLabels = computed(()=> days.value === 7 ? [0,1,2,3,4,5,6] : [0,5,10,15
           <span v-for="i in tickLabels" :key="i" class="date" :style="{left:x(i)/6+'%'}">{{ rows[i].label }}</span>
           <div v-if="focus!==null" class="cross" :style="{left:x(focus)/6+'%'}">
             <i v-for="key in ['refs','chats']" :key="key" :style="{top:y(rows[focus][key])/1.6+'%'}"></i>
-            <div :class="{left:focus>=days/2}">{{ rows[focus].label }}<br>引用 {{ rows[focus].refs }} 次<br>问答 {{ rows[focus].chats }} 次</div>
           </div>
+          <ChartTooltip v-if="focus!==null" :x="pointer?.x ?? plot.clientWidth*focus/(days-1)" :y="pointer?.y">
+            <b>{{ rows[focus].label }}</b><br>引用 {{ rows[focus].refs }} 次<br>问答 {{ rows[focus].chats }} 次
+          </ChartTooltip>
         </div>
       </section>
       <section class="top">
@@ -160,8 +166,6 @@ h3 { font-size:16px; margin:0; font-weight:600 }
 .date { position:absolute; bottom:-24px; transform:translateX(-50%) }
 .cross { position:absolute; inset-block:0; border-left:1px dashed #7d8ba7; pointer-events:none }
 .cross i { position:absolute; left:-5px; width:10px; height:10px; border:2px solid white; border-radius:50%; background:var(--accent); transform:translateY(-50%) }
-.cross div { position:absolute; top:10%; left:10px; padding:7px 11px; font-size:12px; white-space:nowrap; background:#182440ea; color:white; border-radius:8px }
-.cross div.left { left:auto; right:10px }
 .top button { display:grid; width:100%; grid-template-columns:auto 1fr auto; text-align:left; align-items:center; gap:4px 9px; padding:6px 0; font-size:13px; --tone:var(--accent) }
 .top button:nth-of-type(2) { --tone:#3984ee }
 .top button:nth-of-type(3) { --tone:#0ba78f }

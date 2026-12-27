@@ -1,4 +1,5 @@
 <script setup>
+import MetricSelect from './MetricSelect.vue'
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import WorkbenchTrend from './WorkbenchTrend.vue'
@@ -78,9 +79,8 @@ const rows = computed(()=>{
         <section v-for="card in row" :key="card.id" :data-widget="card.id" :class="{graph:card.id==='usage'||card.id==='solar'}">
           <header>
             <h2><Icon :name="card.icon" :size="17"/>{{ card.name }}</h2>
-            <select v-if="card.id==='utility'" v-model="utility" aria-label="分项指标">
-              <option v-for="(m,i) in stats.snapshot.series.slice(1)" :key="m.label" :value="i+1">{{ m.label }}</option>
-            </select>
+            <MetricSelect v-if="card.id==='utility'" v-model="utility" label="分项指标"
+              :options="stats.snapshot.series.slice(1).map((m,i)=>({label:m.label,value:i+1}))"/>
             <div v-if="card.trend" class="toggle">
               <button v-for="(label,key) in {line:'折线图',bar:'柱状图'}" :key="key" :aria-pressed="card.type===key"
                 :aria-label="card.name+'切换为'+label" :title="label" @click="charts[card.id]=key"><Icon :name="key==='line'?'chart':'bars'" :size="15"/></button>
@@ -128,7 +128,6 @@ h2 svg { color:var(--tone) }
 .toggle button,.ask { padding:5px 7px; border-radius:6px }
 .ask { color:#67759a; padding:6px }
 .ask:hover { color:var(--accent); background:var(--wash) }
-select { max-width:125px; color:#4b607e; font-size:12px; background:#f2f5fa; padding:5px 3px; border-radius:6px; cursor:pointer }
 @container bench (max-width:850px) {
   .widgets,.metrics,.pair { gap:10px }
   .pair,.pair.has-chart {grid-template-columns:minmax(0,1fr)}

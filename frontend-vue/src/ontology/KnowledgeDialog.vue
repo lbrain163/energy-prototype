@@ -77,7 +77,8 @@ defineExpose({show})
           <pre v-if="doc.searchable || (integrated && doc.text)">{{ doc.text.slice(0,12000) }}{{ doc.text.length>12000 ? '\n… 更多内容请下载原件' : '' }}</pre>
           <p v-else-if="integrated">暂无可检索内容。</p>
           <p v-else>仅保存原件，暂不支持此格式的全文检索和问答。</p>
-          <p v-if="integrated && doc.uploaded">私人附件已保存，未进入公共检索。</p>
+          <p v-if="doc.sample">{{ doc.uploaded ? '上传示例' : '示例资料' }}，可下载或用于问答，未上传到平台。</p>
+          <p v-else-if="integrated && doc.uploaded">私人附件已保存，未进入公共检索。</p>
           <p v-if="doc.truncated">问答仅检索文件开头的 1 MiB 文本。</p>
         </template>
       </template>
@@ -104,7 +105,7 @@ defineExpose({show})
       <p v-for="(error,i) in errors" :key="i" role="alert">{{ error }}</p>
       <footer>
         <template v-if="doc && !confirming">
-          <button v-if="doc.uploaded" class="remove" @click="confirming=true">移除文件</button>
+          <button v-if="doc.uploaded && !doc.sample && doc.canDelete!==false" class="remove" @click="confirming=true">移除文件</button>
           <button v-if="!integrated || doc.hasOriginal" @click="download"><Icon name="download" :size="16"/>下载原件</button>
           <button v-if="doc.searchable" class="primary" @click="dialog.close();emit('ask',doc)">文件问答</button>
         </template>

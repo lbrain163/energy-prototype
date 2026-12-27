@@ -45,7 +45,37 @@ const records = [
   ['ontology','ontology-price',43,'电价方案一致性检查','同一站点、同一月份只应使用一个生效的分时电价版本。P0088 的 2026 年 12 月数据存在两个候选方案，应先核实有效版本再汇总费用。']
 ]
 
-export const samples = records.map(([category,id,refs,name,text], index) => ({
-  id, name, text, refs, baseRefs:refs, category, filename:name + '.txt', size:new TextEncoder().encode(text).length,
-  updated:'2026-12-' + String(24 - (index * 5 % 24)).padStart(2,'0'), uploaded:false, searchable:true
-}))
+function sample(category,id,refs,name,text,day,uploaded=false) {
+  return {
+    id, name, text, refs, baseRefs:refs, category, uploaded, sample:true, searchable:true, hasOriginal:true,
+    filename:/\.(md|csv|txt)$/.test(name) ? name : name+'.txt', size:new TextEncoder().encode(text).length,
+    updated:'2026-12-'+String(day).padStart(2,'0')
+  }
+}
+
+// 这组资料在两个模式下都可预览、下载和提问。上传示例没有平台文件或 IndexedDB 原件。
+export const libraryExamples = [
+  sample('ops','sample-shift',82,'示例 · 滨江园区值班交接.md',
+    '## 12 月 24 日早班交接\n滨江园区早班收到 12 条工单，已办结 10 条。剩余两项为东区照明时段复核和西区电表补录。\n\n晚班请在 19:00 前核对补录数据，并将复核结果写入交接单。',24,true),
+  sample('device','sample-inventory',65,'示例 · 换电柜盘点表.csv',
+    '站点,设备编码,总仓位,在用仓位,空闲仓位\n城南站,SC-31,12,9,3\n城北站,SC-32,12,8,4\n高新站,SC-33,16,11,5',23,true),
+  sample('ontology','sample-review',49,'示例 · 节能项目申报资料核对.md',
+    '## 园区节能项目内部预审\n本轮预审共核对 4 项材料。\n- 已收齐项目说明、改造前能耗记录和设备清单。\n- 待补充改造后计量报告，由项目组在周五前归档。\n\n本清单仅用于演示内部流程。',22,true),
+  sample('ops','sample-peak',186,'示例 · 园区用电需量月报',
+    '滨江园区 12 月最大需量为 1,680 kW，出现在 12 月 16 日 14:30。上月最大需量为 1,750 kW，本月下降 70 kW，降幅 4%。当月两条生产线改为错峰启动。',23),
+  sample('device','sample-inverter',154,'示例 · 逆变器发电量读数说明',
+    '逆变器面板的“今日发电量”从每日零点开始累计，“累计发电量”跨日连续计数。示例设备 PV-31 在同一天 08:00 和 12:00 的累计读数分别为 8,320 和 8,498 kWh，期间发电 178 kWh。',22),
+  sample('ontology','sample-policy',137,'示例 · 电价政策文件归档指引',
+    '归档时分别登记发布日、生效日、适用地区和用电类别。演示文件于 12 月 15 日发布，次年 1 月 1 日生效。检索 12 月的结算依据时，应保留当月适用的旧版本以及新旧版本对照表。',21),
+  sample('ops','sample-charging',123,'示例 · 充电站运营周报',
+    '城南充电站本周完成 420 笔订单，充电量合计 8,820 kWh，平均每笔 21 kWh。周六订单数最多，共 82 笔，集中在 15:00 至 18:00。',20),
+  sample('device','sample-meter',105,'示例 · 多功能电表抄表说明',
+    '示例电表 EM-17 的抄表页分别显示正向和反向有功电量。正向读数从 12,450 增至 12,586 kWh，反向读数从 820 增至 835 kWh。两个方向分别记录为 136 和 15 kWh。',19),
+  sample('ontology','sample-audit',91,'示例 · 政策更新跟踪台账',
+    '本月内部政策台账新增 6 份文件，其中 4 份完成适用性复核，2 份待核对适用区域。已复核文件均保留来源链接、发布单位、文件编号和复核记录。',18)
+]
+
+export const samples = [
+  ...records.map((record,index)=>sample(...record,24-index*5%24)),
+  ...libraryExamples
+]

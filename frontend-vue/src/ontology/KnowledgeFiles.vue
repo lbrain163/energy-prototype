@@ -54,14 +54,17 @@ watch(count,()=>page.value=Math.min(page.value,count.value))
       </label>
       <button class="link" v-if="overview" @click="emit('all')">全部文件<Icon name="chevronRight" :size="14"/></button>
     </header>
-    <div class="row columns"><span>文件名称</span><span>本体分类</span><span>{{ integrated?'状态':'引用次数' }}</span><span>更新日期</span><span>操作</span></div>
-    <div v-for="doc in rows" :key="doc.id" class="row file" :data-doc="doc.id">
+    <div class="row columns"><span>文件名称</span><span>{{ integrated?'知识空间':'本体分类' }}</span><span>引用次数</span><span>更新日期</span><span>操作</span></div>
+    <div v-for="doc in rows" :key="doc.id" class="row file" :data-doc="doc.id" :data-sample="doc.sample">
       <button class="name" :title="doc.filename" @click="emit('preview',doc)">
         <span class="symbol" :class="{local:doc.uploaded}"><Icon :name="doc.uploaded ? 'file':'book'" :size="17"/></span>
-        <span>{{ doc.name }}<small>{{ doc.searchable ? category(doc)?.entity : '仅附件 · 暂不可检索' }}</small></span>
+        <span>{{ doc.name }}
+          <small v-if="doc.sample">{{ doc.uploaded ? '上传示例' : '示例资料' }} · {{ category(doc)?.entity }}</small>
+          <small v-else>{{ doc.status || (doc.searchable ? category(doc)?.entity : '仅附件 · 暂不可检索') }}</small>
+        </span>
       </button>
       <span class="category">{{ category(doc)?.name }}</span>
-      <span class="ref-count">{{ integrated ? doc.status : doc.refs }}</span>
+      <span class="ref-count">{{ doc.refs }}</span>
       <time>{{ doc.updated }}</time>
       <div class="actions">
         <button v-if="doc.searchable" @click="emit('ask',doc)" :aria-label="'询问 '+doc.name" title="基于此文件提问"><Icon name="chat" :size="17"/>提问</button>

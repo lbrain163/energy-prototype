@@ -6,6 +6,7 @@ const base = 'http://127.0.0.1:5173/'
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'})
 try {
   const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce'})
+  await page.addInitScript(()=>localStorage.setItem('energy.demo.qa-mode.v1','mock'))
   page.setDefaultTimeout(5000)
   const errors = [], requests = []
   page.on('pageerror', err => errors.push(err.message))
@@ -62,8 +63,8 @@ try {
   assert.equal(await el('.picker .choice').count(),4)
   await picker('设备诊断智能体')
   await click('选择模型')
-  assert.equal(await el('.picker .choice').count(),3)
-  await picker('Qwen-Plus')
+  assert.equal(await el('.picker .choice').count(),1)
+  await picker('deepseek-flash')
   const requestCount = requests.length
   const originalDraft = await draft.inputValue()
   const sourceOption = el('.picker').getByRole('button',{name:'知识库',exact:true})
@@ -101,7 +102,7 @@ try {
   assert.equal(requests.length,requestCount)
   assert.match(await el('.question').innerText(),/电量.csv/)
   assert.ok((await el('.question').innerText()).includes(reference))
-  assert.match(await el('.thread article > h3').innerText(),/设备诊断智能体.*Qwen-Plus/s)
+  assert.match(await el('.thread article > h3').innerText(),/设备诊断智能体.*deepseek-flash/s)
   assert.match(await el('.reply').innerText(),/WO2290/)
   await click('搜索会话')
   await el('.ai-find-session').fill('储能过温排查')
@@ -153,6 +154,8 @@ try {
   assert.ok(await motionCount() > 0)
   await page.emulateMedia({reducedMotion:'reduce'})
   assert.equal(await motionCount(), 0)
+  assert.equal(await el('.device-visual .zoom').count(),0)
+  assert.doesNotMatch(await el('.ai-pane .panel-search input').getAttribute('placeholder'),/编码/)
   await el('.device-visual').click()
   await button('关闭图片').click()
   const anomaly = el('.device-detail .anomaly')
@@ -171,6 +174,9 @@ try {
   const headers = await table.locator('th').allInnerTexts()
   for (const title of ['信号类型','当前值','单位']) assert.ok(headers.includes(title), '缺少列 ' + title)
   assert.match(await el('.signal-table tr[data-abnormal="true"]').innerText(), /柜温/)
+  assert.doesNotMatch(await el('input[placeholder^="搜索信号量"]').getAttribute('placeholder'),/编码/)
+  assert.ok(await el('.signal-table tr > :last-child').evaluateAll(cells=>
+    cells.length>1 && cells.every(cell=>getComputedStyle(cell).textAlign==='left')))
   // Read both displays in the same frame so a periodic sample cannot split the assertion.
   const [reading, signal] = await page.evaluate(columns => {
     const row = document.querySelector('.signal-table tr[data-abnormal="true"]')

@@ -89,21 +89,29 @@ const nodes = [
 </template>
 
 <style scoped>
-figure {margin:clamp(36px,7.5vh,96px) 0 0}
+figure {margin:clamp(16px,calc(14dvh - 69px),96px) 0 0}
 figcaption {display:flex; align-items:center; justify-content:center; gap:16px; font-size:14px; font-weight:550; letter-spacing:1.5px; color:#7a87a2}
 figcaption::before,figcaption::after {content:''; width:80px; height:1px; background:linear-gradient(90deg,transparent,#d5dcf0)}
 figcaption::after {transform:rotate(180deg)}
-ol {display:grid; grid-template-columns:repeat(6,1fr); padding:0; list-style:none; margin:clamp(16px,3vh,38px) 0 0}
-li {position:relative; display:flex; align-items:center; flex-direction:column; gap:4px; --size:clamp(72px,10vh,100px)}
+ol {display:grid; grid-template-columns:repeat(6,1fr); padding:0; list-style:none; margin:clamp(8px,calc(6dvh - 31px),38px) 0 0}
+li {position:relative; display:flex; align-items:center; flex-direction:column; gap:4px; --size:clamp(54px,calc(14dvh - 32px),100px)}
 li:not(:last-child)::before {content:''; position:absolute; left:calc(50% + var(--size)*.49); top:calc(var(--size)*.54); width:calc(100% - var(--size)*.98); border-top:1.5px dashed #c4cee8}
 li:not(:last-child)::after {content:''; position:absolute; right:calc(-50% + var(--size)*.5); top:calc(var(--size)*.54 - 2.5px); width:6px; height:6px; border-top:1.5px solid #aebddd; border-right:1.5px solid #aebddd; transform:rotate(45deg)}
 li svg {width:var(--size); height:auto; filter:drop-shadow(0 5px 6px #5662ae13)}
 strong {color:#35425b; margin-top:5px; font-size:15px; font-weight:600}
 span {color:#7d89a2; font-size:13px}
-@container (max-width:760px) {li {--size:70px}span {font-size:12px}}
+@media (max-height:690px) {
+  li {gap:2px}strong {margin-top:2px; font-size:14px}span {font-size:12px}
+}
+@container (max-width:760px) {li {--size:clamp(54px,calc(14dvh - 32px),70px)}span {font-size:12px}}
 @container (max-width:590px) {
   ol {grid-template-columns:repeat(3,1fr); gap:13px 0; margin-top:13px}li {--size:65px; gap:1px}
   li:nth-child(3)::before,li:nth-child(3)::after {display:none}
   figure {margin-top:27px}strong {font-size:14px}figcaption {font-size:13px}
+  @media (max-height:800px) {
+    figure {margin-top:18px}
+    ol {margin-top:9px; row-gap:9px}
+    li {--size:54px}
+  }
 }
 </style>

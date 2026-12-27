@@ -13,9 +13,11 @@ const view = props.view
 const category = computed(()=>categories.value.find(item=>item.id===view.category))
 const title = computed(()=>category.value?.name || (view.tab==='uploads' ? '我的上传' : '本体知识库'))
 const overview = computed(()=>view.tab==='overview')
+const ownFile = doc=>doc.uploaded && !doc.sample ? 1 : 0
 const docs = computed(()=>knowledge.value.docs.filter(doc=>
   (!view.category || doc.category===view.category) && (view.tab!=='uploads' || doc.uploaded))
-  .sort((a,b)=>(b.created||0)-(a.created||0) || b.updated.localeCompare(a.updated)))
+  .sort((a,b)=>ownFile(b)-ownFile(a) || (b.created||0)-(a.created||0) || b.updated.localeCompare(a.updated)))
+const sampleCount = computed(()=>docs.value.filter(doc=>doc.sample).length)
 const drawer = ref(false)
 const chat = ref(null)
 const main = ref(null)
@@ -77,7 +79,9 @@ watch(()=>view.documentId, async id=>{
         <header class="library-head">
           <div>
             <h1>{{ title }} <small>本体平台 · {{ integrated?'集成':'模拟' }}</small></h1>
-            <p v-if="integrated">展示平台可访问资料与我的上传，引用和问答统计仅计本次访问。</p>
+            <p v-if="view.tab==='uploads' && sampleCount">含 {{ sampleCount }} 份上传示例，可预览、下载或提问。自己上传的文件优先显示。</p>
+            <p v-else-if="integrated && sampleCount">含 {{ sampleCount }} 份示例资料，引用与问答次数包含示例历史和本次访问记录。</p>
+            <p v-else-if="integrated">引用与问答次数仅统计本次访问。</p>
             <p v-else-if="category">关联本体 · {{ category.entity }}　{{ category.description }}</p>
             <p v-else-if="view.tab==='uploads'">文件仅保存在当前浏览器中，可在对话中引用文本资料。</p>
           </div>

@@ -1,10 +1,14 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import Icon from './Icon.vue'
+import MetricSelect from './MetricSelect.vue'
+import ChartTooltip from './ChartTooltip.vue'
 
 const props = defineProps({ project:Object, snapshot:Object, period:String })
 const emit = defineEmits(['ask'])
 const metric = ref(0)
+const options = computed(() => props.snapshot.series.map(({label}, value) => ({label,value})))
+const visible = ref([true,true])
+const pointer = ref(null)
 const series = computed(() => props.snapshot.series[metric.value])
 const periods = computed(() => [({ day:'今日', month:'本月', year:'本年' })[props.period], props.snapshot.before])
 const rankingTitle = computed(() => ({ hospital:'区域用电排名', office:'楼层用电排名', grid:'供电来源占比', wuhan:'厂房用电排名' })[props.project.id])
@@ -78,12 +82,14 @@ const cursor = ref(null)
 const reading = computed(() => [series.value.values, series.value.previous].map(values => format(values[cursor.value ?? last.value])))
 watch(() => props.project.id, () => { metric.value = 0 })
 watch([series, () => props.period], () => { cursor.value = null })
-function seek(index) {
+function seek(index, position = null) {
+  pointer.value = position
   cursor.value = Math.min(last.value, Math.max(0, index))
 }
 function inspect(event) {
-  const offset = event.clientX - plot.value.getBoundingClientRect().left - left.value
-  seek(Math.round(offset * last.value / (right.value - left.value)))
+  const rect = plot.value.getBoundingClientRect()
+  const x = event.clientX - rect.left
+  seek(Math.round((x - left.value) * last.value / (right.value - left.value)), {x, y:event.clientY - rect.top})
 }
 </script>
 
@@ -92,19 +98,15 @@ function inspect(event) {
     <section class="trend">
       <header>
         <h3>用能趋势 <small>{{ series.unit }}</small></h3>
-        <div class="legend">
-          <span v-for="label in periods" :key="label">{{ label }}</span>
+        <div class="legend" role="group" aria-label="趋势图例">
+          <button v-for="(label,i) in periods" :key="i" :aria-pressed="visible[i]" :aria-label="'图例 '+label"
+            :disabled="!visible[1-i]" @click="visible[i]=!visible[i]">{{ label }}</button>
         </div>
-        <label class="select">
-          <select v-model="metric" aria-label="趋势指标">
-            <option v-for="(item,i) in snapshot.series" :key="item.label" :value="i">{{ item.label }}</option>
-          </select>
-          <Icon name="chevronDown" :size="14"/>
-        </label>
+        <MetricSelect v-model="metric" label="趋势指标" :options="options"/>
       </header>
       <div class="plot" ref="plot" tabindex="0" role="slider" aria-orientation="horizontal"
            :aria-label="series.label + '趋势采样'" :aria-valuemin="0" :aria-valuemax="last" :aria-valuenow="cursor ?? last"
-           :aria-valuetext="snapshot.labels[cursor ?? last] + '，' + periods.map((p,i) => p + reading[i] + series.unit).join('，')"
+           :aria-valuetext="snapshot.labels[cursor ?? last] + '，' + periods.flatMap((p,i) => visible[i] ? [p + reading[i] + series.unit] : []).join('，')"
            @pointerdown="inspect" @pointermove="inspect" @pointerleave="$event.pointerType !== 'touch' && (cursor=null)" @blur="cursor=null"
            @keydown.left.down.prevent="seek((cursor ?? last)-1)" @keydown.right.up.prevent="seek((cursor ?? -1)+1)"
            @keydown.home.prevent="seek(0)" @keydown.end.prevent="seek(last)" @keydown.esc="cursor=null">
@@ -120,22 +122,25 @@ function inspect(event) {
             <line :x1="left" :x2="right" :y1="y(value)" :y2="y(value)" stroke="var(--line)" :stroke-dasharray="i ? '4 4' : null"/>
           </g>
           <text v-for="i in times" :key="i" :x="x(i)" :y="height-4" text-anchor="middle">{{ snapshot.labels[i] }}</text>
-          <path :d="current + ' V' + bottom + ' H' + left + ' Z'" :fill="'url(#' + gradient + ')'"/>
-          <path :d="previous" fill="none" stroke="var(--reference)" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>
-          <path :d="current" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>
+          <path v-if="visible[0]" :d="current + ' V' + bottom + ' H' + left + ' Z'" :fill="'url(#' + gradient + ')'"/>
+          <path v-if="visible[1]" :d="previous" fill="none" stroke="var(--reference)" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>
+          <path v-if="visible[0]" :d="current" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>
           <g v-if="cursor != null">
             <line :x1="x(cursor)" :x2="x(cursor)" :y1="top" :y2="bottom" stroke="#8792b2" stroke-dasharray="3 3"/>
-            <circle :cx="x(cursor)" :cy="y(series.previous[cursor])" r="4" fill="var(--reference)" stroke="white" stroke-width="1.5"/>
+            <circle v-if="visible[1]" :cx="x(cursor)" :cy="y(series.previous[cursor])" r="4" fill="var(--reference)" stroke="white" stroke-width="1.5"/>
           </g>
-          <g :transform="'translate(' + x(cursor ?? last) + ' ' + y(series.values[cursor ?? last]) + ')'">
+          <g v-if="visible[0]" :transform="'translate(' + x(cursor ?? last) + ' ' + y(series.values[cursor ?? last]) + ')'">
             <circle r="8" fill="var(--accent)" opacity=".14"/>
             <circle r="4.5" fill="var(--accent)" stroke="white" stroke-width="2"/>
           </g>
         </svg>
-        <div v-if="cursor != null" class="tooltip" :class="{start:x(cursor)>width/2}">
+        <ChartTooltip v-if="cursor != null" class="tooltip" :x="pointer?.x ?? x(cursor)"
+          :y="pointer?.y ?? y((visible[0] ? series.values : series.previous)[cursor])">
           <b>{{ snapshot.labels[cursor] }}</b>
-          <span v-for="(label,i) in periods" :key="label">{{ label }}<strong>{{ reading[i] }} {{ series.unit }}</strong></span>
-        </div>
+          <template v-for="(label,i) in periods" :key="label">
+            <span v-if="visible[i]">{{ label }}<strong>{{ reading[i] }} {{ series.unit }}</strong></span>
+          </template>
+        </ChartTooltip>
       </div>
     </section>
 
@@ -157,40 +162,38 @@ function inspect(event) {
 <style scoped>
 .project-analysis { container:analysis / inline-size; display:grid; grid-template-columns:62fr 38fr; gap:14px; font-variant-numeric:tabular-nums }
 section { min-width:0; height:274px; display:flex; flex-direction:column; padding:16px 18px; border:1px solid var(--line); border-radius:14px; background:white; color:var(--ink) }
-header,.legend,.legend span,.tooltip span { display:flex; align-items:center; gap:14px }
+header,.legend,.legend button,.tooltip span { display:flex; align-items:center; gap:14px }
 header { justify-content:space-between; min-height:30px; white-space:nowrap }
 h3 { margin:0; font-size:16px; font-weight:600 }
 small { font-weight:400; font-size:12px; color:var(--muted) }
 h3 small { margin-left:5px }
 .trend { container:trend / inline-size; --reference:#a4b2cf }
 .legend { margin-left:auto; color:#61708c; font-size:12px }
-.legend span { gap:6px }
-.legend span::before { content:''; width:20px; border-top:2.5px solid var(--accent) }
-.legend span + span::before { border-top:2px dashed var(--reference) }
-.select { position:relative }
-select { appearance:none; font:inherit; padding:0 27px 0 10px; height:30px; font-size:12px; background:white; border:1px solid var(--line); border-radius:7px; color:#344563; cursor:pointer }
-select:hover { border-color:#bbc1e7 }
-.select svg { position:absolute; right:8px; top:8px; pointer-events:none; color:var(--muted) }
+.legend button { gap:6px; font-size:inherit; padding-block:5px }
+.legend button::before { content:''; width:20px; border-top:2.5px solid var(--accent) }
+.legend button + button::before { border-top:2px dashed var(--reference) }
+.legend button[aria-pressed=false] { opacity:.55; text-decoration:line-through }
+.legend button:disabled { cursor:default }
+.legend button:hover:not(:disabled) { color:var(--accent) }
 .plot { flex:1; min-height:0; margin-top:17px; position:relative; cursor:crosshair; touch-action:pan-y }
 .plot svg { position:absolute; width:100%; height:100%; overflow:visible }
 .plot text { font:11.5px Arial,sans-serif; fill:var(--muted) }
-.tooltip { position:absolute; top:0; right:0; display:grid; gap:4px; padding:9px 12px; color:white; font-size:12px; background:#172442ed; border-radius:8px; pointer-events:none }
-.tooltip.start { left:0; right:auto }
+.tooltip { display:grid; gap:4px }
 .tooltip span { justify-content:space-between; color:#d8def4 }
 .tooltip strong { color:white; font-weight:550 }
 .rows { flex:1; display:grid; margin-top:8px; grid-auto-rows:1fr }
-button { --bar:var(--accent); display:grid; grid-template-columns:auto 1fr auto 45px; gap:4px 8px; align-items:center; align-content:center; font-size:13px; white-space:nowrap; text-align:left; border-radius:6px }
-button:nth-child(2) { --bar:#438cef }
-button:nth-child(3) { --bar:#1aad9e }
-button:nth-child(4) { --bar:#efa845 }
-button:nth-child(5) { --bar:#a78be9 }
-button:nth-child(6) { --bar:#90a1bf }
-button i { display:grid; place-items:center; width:17px; height:17px; border-radius:5px; font:600 11px Arial,sans-serif; color:color-mix(in srgb,var(--bar),#172442 20%); background:color-mix(in srgb,var(--bar) 12%,white) }
-button strong { font-weight:600; font-size:14px }
-button small { text-align:right; color:#61708c }
+.rows button { --bar:var(--accent); display:grid; grid-template-columns:auto 1fr auto 45px; gap:4px 8px; align-items:center; align-content:center; font-size:13px; white-space:nowrap; text-align:left; border-radius:6px }
+.rows button:nth-child(2) { --bar:#438cef }
+.rows button:nth-child(3) { --bar:#1aad9e }
+.rows button:nth-child(4) { --bar:#efa845 }
+.rows button:nth-child(5) { --bar:#a78be9 }
+.rows button:nth-child(6) { --bar:#90a1bf }
+.rows button i { display:grid; place-items:center; width:17px; height:17px; border-radius:5px; font:600 11px Arial,sans-serif; color:color-mix(in srgb,var(--bar),#172442 20%); background:color-mix(in srgb,var(--bar) 12%,white) }
+.rows button strong { font-weight:600; font-size:14px }
+.rows button small { text-align:right; color:#61708c }
 .track { grid-column:2/-1; height:5px; border-radius:4px; background:#f0f3f9 }
 .track span { display:block; height:100%; border-radius:inherit; background:var(--bar) }
-button:is(:hover,:focus-visible) { color:var(--accent); background:#f8f9ff; box-shadow:0 0 0 4px #f8f9ff }
+.rows button:is(:hover,:focus-visible) { color:var(--accent); background:#f8f9ff; box-shadow:0 0 0 4px #f8f9ff }
 @container trend (max-width:375px) {
   header { flex-wrap:wrap; row-gap:7px }
   .legend { order:1; width:100%; justify-content:center }
@@ -198,8 +201,8 @@ button:is(:hover,:focus-visible) { color:var(--accent); background:#f8f9ff; box-
 }
 @container analysis (max-width:779px) {
   section { padding-inline:13px }
-  button { gap:4px 6px; grid-template-columns:auto 1fr auto 39px; font-size:12px }
-  button strong { font-size:13px }
+  .rows button { gap:4px 6px; grid-template-columns:auto 1fr auto 39px; font-size:12px }
+  .rows button strong { font-size:13px }
 }
 @container analysis (max-width:639px) {
   section { grid-column:1/-1 }

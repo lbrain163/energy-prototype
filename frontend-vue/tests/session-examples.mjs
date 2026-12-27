@@ -30,6 +30,7 @@ assert.deepEqual(toRaw(energy),original)
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'})
 try {
   const page = await browser.newPage({locale:'zh-CN',reducedMotion:'reduce',viewport:{width:1440,height:900}})
+  await page.addInitScript(()=>localStorage.setItem('energy.demo.qa-mode.v1','mock'))
   const errors = []
   page.on('pageerror',error=>errors.push(error.message))
   page.setDefaultTimeout(4500)

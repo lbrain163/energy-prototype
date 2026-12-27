@@ -1,5 +1,6 @@
 import {computed,inject} from 'vue'
 import {platform,streamAnswer} from './openPlatform.js'
+import {knowledge} from './librarySource.js'
 import {DEVICES,signalRows} from './energy.js'
 
 const divider='\n\n【能源管家关联资料，仅供参考】\n'
@@ -20,6 +21,12 @@ function snapshot(props,session) {
   if (view) {
     lines.push(['演示数据',view.name,view.range,view.scope].filter(Boolean).join(' '),
       ...view.metrics.map(m=>[m.label,m.value,m.unit,m.note].filter(x=>x!=null).join(' ')))
+  }
+  if (view?.operations) {
+    const {total,states,orders,orderTotal,orderDone,completion}=view.operations
+    lines.push('设备运行（当前）共 '+total+' 台，运行中 '+states.running+' 台，待机 '+states.standby+' 台，故障 '+states.fault+' 台，离线 '+states.offline+' 台',
+      `运维工单共 ${orderTotal} 单，已完成 ${orderDone} 单，未完成 ${orderTotal-orderDone} 单，完成率 ${completion}。`,
+      '分项工单（已完成/总数）'+orders.map(o=>o.name+' '+o.done+'/'+o.total).join('，'))
   }
   if (props.library) lines.push('知识范围 '+props.library.name)
   return lines
@@ -42,9 +49,11 @@ export function useLiveChat(props,session,progress) {
     if (props.library && !refs.length) {
       const available=props.library.docs.filter(d=>d.searchable)
       const relevant=available.filter(d=>question.includes(d.name))
-      refs.push(...(relevant.length?relevant:available).slice(0,3))
+      // 仅在用户明确选中或点名时把演示资料发给平台。
+      const matches=relevant.length ? relevant : available.filter(d=>!d.sample)
+      refs.push(...matches.slice(0,3))
     }
-    if (refs.some(d=>!platform.docs.some(item=>item.id===d.id && item.searchable))) {
+    if (refs.some(d=>!knowledge.value.docs.some(item=>item.id===d.id && item.searchable))) {
       throw new Error('资料已不可用，请移除后重选。')
     }
     const context=snapshot(props,session)
@@ -81,13 +90,21 @@ export function useLiveChat(props,session,progress) {
       })
       if (!item.answer.text.trim()) throw new Error('本次没有返回回答正文。')
       if (refs.length || props.library) {
-        const category=props.library?.category || refs[0]?.category || 'all'
+        const {docs,activity}=knowledge.value
         const date=new Date()
-        platform.activity.push({date:[date.getFullYear(),date.getMonth()+1,date.getDate()].map(v=>String(v).padStart(2,'0')).join('-'),
-          refs:refs.length,chats:1,category})
+        const day=[date.getFullYear(),date.getMonth()+1,date.getDate()].map(v=>String(v).padStart(2,'0')).join('-')
+        // 引用数分到资料所属空间，一次问答只计入一个空间。
+        const counts=new Map()
         for (const ref of refs) {
-          const entry=platform.docs.find(d=>d.id===ref.id)
-          if (entry) entry.refs++
+          const entry=docs.find(d=>d.id===ref.id)
+          if (!entry) continue
+          entry.refs++
+          counts.set(entry.category,(counts.get(entry.category)||0)+1)
+        }
+        const category=props.library?.category || refs[0]?.category || 'all'
+        if (!counts.has(category)) counts.set(category,0)
+        for (const [space,count] of counts) {
+          activity.push({date:day,refs:count,chats:space===category ? 1 : 0,category:space})
         }
       }
     } catch (e) {
