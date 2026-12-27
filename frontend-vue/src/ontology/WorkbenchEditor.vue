@@ -10,7 +10,7 @@ const form = ref(null)
 const mode = ref('')
 const custom = ref(false)
 const error = ref('')
-const current = computed(() => templateFor(form.value.kind))
+const current = computed(() => templateFor(form.value.kind,form.value.scope))
 const actions = {
   create:['创建工作台','创建并打开'], edit:['编辑工作台','保存修改'], delete:['删除工作台','确认删除']
 }

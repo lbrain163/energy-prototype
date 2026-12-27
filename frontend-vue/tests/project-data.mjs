@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { projectList, projectSnapshot, projectAnswer } from '../src/ontology/projects.js'
 
-const [hospital, office, grid, wuhan] = projectList
+const [hospital, office, grid, wuhan, charging] = projectList
 const sum = values => values.reduce((a, b) => a + b, 0)
 const format = value => value.toLocaleString('zh-CN')
 const ask = (project, question, period = 'day') => projectAnswer(project, period, question).text
 
-test('四个项目的区域、节点问题与告警相互对应', () => {
-  assert.deepEqual(projectList.map(p => p.id), ['hospital', 'office', 'grid', 'wuhan'])
+test('各项目的区域、节点问题与告警相互对应', () => {
+  assert.deepEqual(projectList.map(p => p.id), ['hospital', 'office', 'grid', 'wuhan', 'charging'])
   for (const project of projectList) {
     const names = project.nodes.map(node => node.name)
     for (const node of project.nodes) {
@@ -52,7 +52,7 @@ for (const project of projectList) {
       assert.equal(sum(ranking.map(row => row.value)), total)
       for (const [i, row] of ranking.entries()) {
         if (i) assert.ok(row.value <= ranking[i - 1].value)
-        const kind = project === grid ? '供电量' : '用电量'
+        const kind = project === grid ? '供电量' : project === charging ? '充电量' : '用电量'
         const reply = ask(project, row.name + scope + '的' + kind + '和占比是多少？')
         assert.ok(reply.includes(format(row.value) + ' kWh'), reply)
         assert.ok(reply.includes((100 * row.value / total).toFixed(1) + '%'), reply)
@@ -186,4 +186,45 @@ test('厂房问题按范围查询，告警保留级别、实测值、上限、�
   }
   assert.match(ask(wuhan, '五莲县医院的用电量'), /切换/)
   assert.match(ask(office, '武汉基地的用电量'), /切换/)
+})
+
+test('四区插座状态、在线口径、负荷与单口问答一致', () => {
+  const { ports, nodes, online, total, loadKw, alerts } = charging
+  assert.equal(total, 40)
+  assert.equal(new Set(ports.map(p => p.id)).size, total)
+  const list = status => ports.filter(p => p.status === status)
+  assert.deepEqual(['充电中','空闲','故障','离线','停用'].map(state => list(state).length), [27,10,1,1,1])
+  assert.equal(online, total - list('离线').length)
+  assert.equal(loadKw, sum(ports.map(p => p.power)) / 1000)
+  for (const zone of nodes) {
+    const row = ports.filter(p => p.zone === zone.name)
+    assert.equal(row.length, 10)
+    assert.equal(zone.power, sum(row.map(p => p.power)) / 1000)
+    assert.equal(zone.idle, row.filter(p => p.status === '空闲').length)
+  }
+  for (const p of ports) {
+    const text = ask(charging, p.id + ' 插座当前状态如何？')
+    assert.ok(text.includes(p.id) && text.includes(p.status), text)
+    if (p.power) assert.ok(text.includes(p.power + ' W') && text.includes(p.energy + ' kWh'), text)
+  }
+  const idle = ask(charging,'现在有哪些空闲插座？')
+  for (const p of ports) assert.equal(idle.includes(p.id), p.status === '空闲')
+  const warnings = ask(charging,'哪些插座需要处理？')
+  for (const a of alerts) assert.ok(warnings.includes(a.portId) && warnings.includes(a.detail))
+  assert.match(ask(charging,'B区06号插座为什么告警？'), /68 ℃/)
+  assert.match(ask(charging,'D07插座当前状态如何？'), /通信中断/)
+  assert.match(ask(charging,'A11插座温度是多少？'), /未提供/)
+  assert.match(ask(charging,'关闭B06插座'), /不支持控制/)
+  assert.match(ask(hospital,'古镇裕兴北路充电站运行如何？'), /请切换/)
+})
+
+test('电站的经营收益、毛利率和利用率按当前周期核算', () => {
+  for (const [period, days] of [['day',1],['month',30],['year',365]]) {
+    const { business:b, series } = projectSnapshot(charging, period)
+    const income = sum(series[2].values)
+    assert.equal(b.profit, +(income - b.electricity - b.rent - b.maintenance).toFixed(2))
+    assert.equal(b.margin, +(100 * b.profit / income).toFixed(1))
+    assert.equal(b.utilization, +(100 * sum(series[1].values) * b.avgMinutes / (days * 1440 * charging.total)).toFixed(1))
+    assert.ok(ask(charging,'成本和收益是多少？', period).includes(format(b.profit) + ' 元'))
+  }
 })

@@ -1,15 +1,15 @@
 <script setup>
 import { computed } from 'vue'
 import Icon from './Icon.vue'
-import { projectList } from './projects'
 import hospital from './scenes/hospital.webp'
 import office from './scenes/office.webp'
 import wuhan from './scenes/wuhan.webp'
+import charging from './scenes/charging.webp'
 import solar from './equipment/solar.webp'
 import storage from './equipment/storage.webp'
 
 const props = defineProps({template:Object, item:Object})
-const art = { hospital, office, wuhan, grid:storage }
+const art = { hospital, office, wuhan, charging, grid:storage }
 const image = computed(() => art[props.item?.scope[0] || 'hospital'])
 const scope = computed(() => {
   if (!props.item) return props.template.intro
@@ -32,8 +32,8 @@ const scope = computed(() => {
         <i></i><img :src="solar" alt="">
       </template>
       <template v-else-if="template.id==='panorama'">
-        <div class="stack" v-for="p in projectList.filter(p=>p.id!=='grid')" :key="p.id">
-          <img :src="art[p.id]" alt="">
+        <div class="stack" v-for="src in [hospital,office,wuhan]" :key="src">
+          <img :src="src" alt="">
         </div>
       </template>
       <div v-else class="chart">

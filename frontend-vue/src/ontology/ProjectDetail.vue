@@ -5,22 +5,29 @@ import Icon from './Icon.vue'
 import Chat from './Chat.vue'
 import ProjectScene from './ProjectScene.vue'
 import ProjectAnalysis from './ProjectAnalysis.vue'
+import ChargingOverview from './ChargingOverview.vue'
+import ChargingMonitor from './ChargingMonitor.vue'
+import ChargingBusiness from './ChargingBusiness.vue'
+import { chargingContext } from './charging.js'
 import ProjectOperations from './ProjectOperations.vue'
 import { projectSnapshot, projectAnswer } from './projects.js'
 
 const props = defineProps({ project:Object, session:Object, energy:Object })
 const periods = {day:'今日', month:'本月', year:'本年'}
+const isCharging = computed(() => props.project.id === 'charging')
+const monitor = ref(null)
 const period = computed(() => props.session.period)
 const snapshot = computed(() => projectSnapshot(props.project, period.value))
 const context = computed(() => ({
   name:props.project.name, scope:periods[period.value],metrics:snapshot.value.metrics, prompts:snapshot.value.prompts,
+  station:isCharging.value ? chargingContext(snapshot.value) : null,
   operations:props.project.id==='wuhan' ? {
     total:props.project.total, states:props.project.states, orders:props.project.orders,
     orderTotal:props.project.orderTotal, orderDone:props.project.orderDone, completion:props.project.completion
   } : null,
   answer:question => projectAnswer(props.project,period.value,question,props.session.messages.at(-1)?.answer.contextQuestion)
 }))
-const icons = { '用电量':'bolt', '用水量':'water', '天然气用量':'gas', '用电负荷':'activity', '用电费用':'cost', '光伏发电量':'solar', '空调用电量':'ac',
+const icons = { '充电量':'bolt', '充电订单':'orders', '充电收入':'cost', '插座在线率':'plug', '用电量':'bolt', '用水量':'water', '天然气用量':'gas', '用电负荷':'activity', '用电费用':'cost', '光伏发电量':'solar', '空调用电量':'ac',
   '设备在线率':'activity', '储能放电量':'storage', '荷电状态':'storage' }
 const main = ref(null)
 const inspector = ref(null)
@@ -28,6 +35,7 @@ const selected = ref(null)
 const layer = ref('load')
 const layerOptions = computed(() => ({load:'用电负荷', usage:periods[period.value] + '用电', pending:'未完成工单'}))
 const readings = computed(() => {
+  if (isCharging.value) return Object.fromEntries(props.project.nodes.map(n => [n.name, '空闲 ' + n.idle + ' 个']))
   if (props.project.id !== 'wuhan') return {}
   if (layer.value === 'usage') {
     return Object.fromEntries(snapshot.value.ranking.map(row => [row.name, row.value.toLocaleString('zh-CN') + ' kWh']))
@@ -51,6 +59,7 @@ function clear() {
 }
 function select(node) {
   dialog.value?.close()
+  if (isCharging.value) return monitor.value.chooseZone(node)
   if (node === selected.value) return clear()
   selected.value = node
   nextTick(() => inspector.value?.scrollIntoView({block:'nearest'}))
@@ -65,7 +74,7 @@ function ask(question) {
 <template>
   <section class="project-detail">
     <div class="project-main" ref="main">
-      <div class="dashboard" :class="{factory:project.id === 'wuhan'}">
+      <div class="dashboard" :class="{factory:project.id === 'wuhan' || isCharging}">
         <header class="project-head">
           <div class="heading"><h1>{{ project.name }}</h1><small>{{ project.id === 'wuhan' ? '模拟数据 · 18:00' : '模拟数据' }}</small></div>
           <div class="period" role="group" aria-label="统计周期">
@@ -92,7 +101,8 @@ function ask(question) {
               :options="Object.entries(layerOptions).map(([value,label])=>({value,label}))"/>
             <button class="enlarge" aria-label="放大项目场景" @click="dialog.showModal()"><Icon name="expand" :size="17"/></button>
           </div>
-          <section class="inspector" ref="inspector">
+          <ChargingOverview v-if="isCharging" :project="project" @locate="monitor.locate($event)" @ask="ask"/>
+          <section v-else class="inspector" ref="inspector">
             <div v-if="selected" class="focus">
               <div class="caption">
                 <h2>{{ selected.name }}</h2>
@@ -141,7 +151,9 @@ function ask(question) {
           </section>
         </div>
 
+        <ChargingMonitor v-if="isCharging" ref="monitor" :project="project" :zone="selected" @zone="selected=$event" @ask="ask"/>
         <ProjectAnalysis :key="project.id" :project="project" :snapshot="snapshot" :period="period" @ask="ask"/>
+        <ChargingBusiness v-if="isCharging" :data="snapshot.business" :scope="periods[period]" @ask="ask"/>
         <ProjectOperations v-if="project.orders" :project="project" @ask="ask"/>
       </div>
     </div>

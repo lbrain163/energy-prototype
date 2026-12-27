@@ -4,15 +4,17 @@ import { projectAnswer } from './projects.js'
 import { boardStats, periods, fmt, share, sum, solarSegments } from './workbenchStats.js'
 
 export function boardPrompts(item) {
+  const parts = templateFor(item.kind,item.scope).modules
+  const question = id=>parts.find(m=>m.id===id).question
   switch (item.kind) {
     case 'alarm': return ['当前有哪些待处理告警？', '哪些信号量当前越限？', '工单处置进展如何？']
-    case 'panorama': return ['各项目用电占比如何？', '各项目用电量比上期变化多少？', '各项目设备在线率如何？']
+    case 'panorama': return [question('mix'),question('change'),question('online')]
     case 'solar': return ['光伏发电量比上期变化多少？', '光伏发电峰值是多少？', '光伏发电覆盖了多少用电？']
-    default: return [item.scope[0]==='grid' ? '供电来源占比如何？' : '各分区用电排名如何？', '用电高峰在什么时候？', '当前有哪些告警？']
+    default: return [item.scope[0]==='grid' ? '供电来源占比如何？' : question('areas'),question('usage'),question('alerts')]
   }
 }
 
-const names = {hospital:/五莲|医院/,office:/南岸|分公司/,grid:/雅下|微电网|微网/,wuhan:/武汉|厂房|厂务|车间/}
+const names = {hospital:/五莲|医院/,office:/南岸|分公司/,grid:/雅下|微电网|微网/,wuhan:/武汉|厂房|厂务|车间/,charging:/古镇|裕兴|两轮|低速充电/}
 const outside = '不在当前工作台的数据范围内，请切换工作台或编辑关联范围。'
 const shorter = /^(?:那么?|换成|再看)?(?:今天|今日|昨天|昨日|本月|这个月|上个?月|今年|本年|去年|上年|上期)(?:的)?(?:呢|如何|怎么样)?[？?。!！]*$/
 const overview = /概览|概况|综述|总结|总览|概括|简报|运行情况|核心指标|主要指标|看板情况|工作台(情况|数据|指标)|分析.*(看板|工作台)/
@@ -67,8 +69,9 @@ function panoramaAnswer(stats, text, previous) {
   }
   if (/在线|离线|设备/.test(text)) {
     const direction = /最低|最少/.test(text) ? 1 : -1
-    const sorted = [...projects].sort((a,b)=>direction*(a.online/a.total-b.online/b.total))
-    return ['设备在线率 '+metrics[2].value+'，在线 '+metrics[2].note+'。', ...sorted.map(p=>p.name+' · '+p.online+'/'+p.total+' 台在线，'+share(p.online,p.total))].join('\n')
+    const sorted = projects.filter(p=>!p.portUnit || !/设备/.test(text))
+      .sort((a,b)=>direction*(a.online/a.total-b.online/b.total))
+    return [metrics[2].label+' '+metrics[2].value+'，在线 '+metrics[2].note+'。', ...sorted.map(p=>p.name+' · '+p.online+'/'+p.total+' '+(p.portUnit || '台')+'在线，'+share(p.online,p.total))].join('\n')
   }
   if (overview.test(text) || /几个项目|多少个?项目|项目数量/.test(text)) return summary(metrics)+'\n'+projects.map(p=>p.name).join('、')
   if (!/用电|电量|能耗|占比|排名|排行|环比|对比|变化|增长|增幅|降幅|上升|下降|趋势|高峰|峰值/.test(text)) return
@@ -111,15 +114,18 @@ export function boardAnswer(item, period, energy, question, previousQuestion='')
   if (/关闭|下发|执行|停机|开机|启动|派发|删除/.test(text)) return reply('工作台问答仅用于查询，未执行任何操作。','')
   if (/明[天日年月]|下个?月|预测|周(?!期)|季度|\d+[年月日天]|前年|前天|天气/.test(time)) return unsupported()
   const projects = Object.keys(names).filter(id=>names[id].test(text))
+  if (!projects.length && item.kind==='panorama' && /充电站|插座|充电量|充电订单|充电收入|\b[A-D][#-]?\d{1,2}\b/i.test(text)) projects.push('charging')
   const siteIds = text.toUpperCase().match(/P\d+/g) || []
   if (siteIds.some(id=>!SITES.some(s=>s.id===id))) return reply(outside,'')
   const sites = SITES.filter(s=>siteIds.includes(s.id) || text.includes(s.area))
   const alarm = item.kind==='alarm'
   if (projects.some(id=>!item.scope.includes(id)) || sites.some(s=>!item.scope.includes('all') && !item.scope.includes(s.id))) return reply(outside,'')
-  if (!alarm && /(?:A-|ESS-|PV-|DG|BP-|CP-|SC-|WO|P)\d+/i.test(text)) return reply(outside,'')
+  // A-03 是插座编号的写法，仍需拦截 A-2290 等运维告警编号。
+  const codes = item.scope.includes('charging') ? text.replace(/\bA-(\d{1,2})\b/gi,'A$1') : text
+  if (!alarm && /(?:A-|ESS-|PV-|DG|BP-|CP-|SC-|WO|P)\d+/i.test(codes)) return reply(outside,'')
   if (item.modules && /(?:哪些|什么|几个|查看|展示|包括|包含|显示|配置|关联|绑定).*(?:组件|图表|站点|项目|数据源)|数据范围|项目范围|统计范围|工作台配置/.test(text) &&
       !/能耗|用电|发电|变化|排名|占比|告警|工单|在线率/.test(text)) {
-    const template = templateFor(item.kind)
+    const template = templateFor(item.kind,item.scope)
     const scope = template.scopes.filter(s=>item.scope.includes(s.id)).map(s=>s.name)
     const parts = item.modules.map(index=>template.modules[index].name)
     return reply(item.name+' · '+(alarm?'当前':periods[period])+'\n关联范围为'+scope.join('、')+'。\n'+
@@ -132,7 +138,8 @@ export function boardAnswer(item, period, energy, question, previousQuestion='')
     return body ? reply('## '+title+' · 当前\n\n'+body) : unsupported()
   }
   const scope = previous ? {day:'昨日',month:'上月',year:'上年'}[selected] : periods[selected]
-  const multiple = item.kind==='panorama' && (projects.length!==1 || /占比|排行|排名/.test(text))
+  const stationAreas = projects[0]==='charging' && /分区|[A-D]区/i.test(text)
+  const multiple = item.kind==='panorama' && (projects.length!==1 || (!stationAreas && /占比|排行|排名/.test(text)))
   const range = projects.length && !(multiple && projects.length===1) ? projects : item.scope
   const stats = boardStats({...item, scope:range}, selected, energy)
   const cutoff = selected==='day' && range.includes('wuhan') ? '\n\n武汉基地日数据截至 18:00。' : ''

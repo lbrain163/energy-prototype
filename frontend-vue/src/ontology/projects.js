@@ -1,4 +1,6 @@
 import { wuhan, wuhanSample, wuhanProfiles, factoryAnswer, normalizeWorkshop } from './wuhan.js'
+import { charging, chargingSample, chargingProfiles, chargingBusiness } from './charging.js'
+import { chargingAnswer } from './chargingAnswers.js'
 
 // 仅用于本地演示。瞬时功率以 kW 计，储能放电为正。
 const sum = values => values.reduce((total, value) => total + value, 0)
@@ -43,7 +45,7 @@ export const projectList = [
       node('load', '负荷', sum(Object.values(sources)), '负荷由三路电源共同供应。重要回路供电正常。', '当前负荷有多大？')
     ]
   },
-  wuhan
+  wuhan, charging
 ]
 
 const periods = {
@@ -54,6 +56,7 @@ const periods = {
 
 // 每组依次为本期、上期累计电量。光伏为自用电量，办公空调已计入楼层用电。
 const samples = {
+  charging: chargingSample,
   wuhan: wuhanSample,
   hospital: {
     usage: { day: [12480, 12096], month: [362750, 376180], year: [4263960, 4382500] },
@@ -88,7 +91,7 @@ function distribute(total, weights) {
 }
 
 const profiles = {
-  ...wuhanProfiles,
+  ...wuhanProfiles, ...chargingProfiles,
   hospital: {
     day: [32,31,30,29,30,32,38,53,66,72,71,67,55,54,63,69,68,62,56,54,52,47,40,35],
     year: [95,88,92,89,98,110,121,119,104,93,90,101], weekend: 0.87
@@ -133,6 +136,9 @@ function projectSeries(id, period) {
     const [current, previous] = totals[period]
     return { label, unit, values: curve(kind, period, current, 0), previous: curve(kind, period, previous, 3) }
   }
+  if (id === 'charging') return [
+    energy('充电量', id, data.usage), energy('充电订单', 'sessions', data.sessions, '单'), energy('充电收入', 'income', data.income, '元')
+  ]
   const usage = energy('用电量', id, data.usage)
   if (id === 'wuhan') return [usage, energy('用水量', 'water', data.water, 'm³'), energy('天然气用量', 'gas', data.gas, 'm³')]
   const solar = data.solar && energy('光伏发电量', 'solar', data.solar)
@@ -170,14 +176,17 @@ export function projectSnapshot(project, period = 'day') {
     const note = '较' + before + (diff > 0 ? ' +' : ' ') + percent(diff, baseline, id === 'wuhan' ? 2 : 1) + '%'
     return { label, value: format(value), unit, note }
   })
-  if (id === 'wuhan') metrics.push({ label: '用电负荷', value: (project.loadKw / 1000).toFixed(2), unit: 'MW', note: '当前 · 18:00' })
+  if (id === 'charging') metrics.push({ label:'插座在线率', value:percent(online, total), unit:'%', note:'当前 ' + online + '/' + total + ' 个' })
+  else if (id === 'wuhan') metrics.push({ label: '用电负荷', value: (project.loadKw / 1000).toFixed(2), unit: 'MW', note: '当前 · 18:00' })
   else metrics.push(id === 'grid'
     ? { label: '荷电状态', value: String(soc), unit: '%', note: '当前放电中' }
     : { label: '设备在线率', value: percent(online, total), unit: '%', note: '当前 ' + online + '/' + total + ' 台' })
-  return { metrics, series, labels, before, ranking: rankAreas(id, period, series), prompts: samples[id].prompts }
+  const snapshot = { metrics, series, labels, before, ranking: rankAreas(id, period, series), prompts: samples[id].prompts }
+  if (id === 'charging') snapshot.business = chargingBusiness(period)
+  return snapshot
 }
 
-const projectNames = { hospital: /五莲|医院/, office: /南岸|分公司/, grid: /雅下|微电网|微网/, wuhan: /武汉|智慧厂务|厂房|车间/ }
+const projectNames = { charging: /裕兴北路|古镇|低速充电站/, hospital: /五莲|医院/, office: /南岸|分公司/, grid: /雅下|微电网|微网/, wuhan: /武汉|智慧厂务|厂房|车间/ }
 const nodeNames = {
   clinic: /门诊/, ward: /住院|病房/, solar: /光伏|太阳能/, backup: /备电|备用|应急|保障|保电/,
   ac: /空调|暖通/, upper: /六层/, lower: /一层|大厅/,
@@ -210,7 +219,8 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
   const other = projectList.find(item => item.id !== id && projectNames[item.id].test(text))
   const selected = requestedPeriod(time, period)
   const { name: scope } = periods[selected]
-  const { metrics, series, ranking, labels, prompts, before } = projectSnapshot(project, selected)
+  const snapshot = projectSnapshot(project, selected)
+  const { metrics, series, ranking, labels, prompts, before } = snapshot
   const reply = (body, range = scope, remember = true) => ({
     text: '## ' + name + ' · ' + range + '\n\n' + body,
     followups: prompts.filter(prompt => prompt !== question),
@@ -224,6 +234,10 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
 
   const past = /昨天|昨日|上个?月|去年|上年|上期|上一?周期/.test(time)
   const current = body => past ? reply('样例未提供历史状态。' + body, '当前') : reply(body, '当前')
+  const previous = past && !/比|较|变化|增|降|和|与/.test(time.replace('占比', ''))
+  if (id === 'charging') return chargingAnswer(text, {
+    project, snapshot, scope, ranking, series, labels, before, previous, past, current, reply, unsupported
+  })
   if (id === 'wuhan') {
     const answer = factoryAnswer(text, { current, unsupported, scope, ranking })
     if (answer) return answer
@@ -249,7 +263,6 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
     return current(supply.join(' + ') + ' = 负荷 ' + nodes.find(item => item.id === 'load').value + '。\n储能正在放电，供需平衡。')
   }
 
-  const previous = past && !/比|较|变化|增|降|和|与/.test(time.replace('占比', ''))
   const cost = /电费|费用|支出|花费|电价|成本|多少钱/.test(text)
   if (id === 'wuhan' && !area && !cost && /水电气|电水气|用能概况|各项能耗|用水.*用气|用水.*天然气/.test(text)) {
     return reply(series.map((row, i) => previous

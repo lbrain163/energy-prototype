@@ -55,10 +55,21 @@ export const templates = [
     ]}
 ]
 export function preset(t) {
-  return { kind:t.id, scope:t.id==='panorama' ? t.scopes.map(s=>s.id) : [t.scopes[0].id],
+  // 原全景模板按设备统计，按插座统计的站点由用户手动加入。
+  return { kind:t.id, scope:t.id==='panorama' ? projectList.filter(p=>!p.portUnit).map(p=>p.id) : [t.scopes[0].id],
     modules:[...t.preset], period:'day', chart:'auto' }
 }
-export const templateFor = id => templates.find(t=>t.id === id)
+const chargingParts = {
+  usage:part('usage','充电趋势','chart','充电高峰在什么时候？'),
+  areas:part('areas','分区充电量','donut','各分区充电量排名如何？'),
+  availability:part('availability','插座在线率','gauge','当前插座在线率是多少？'),
+  online:part('online','项目在线率','gauge','各项目在线率如何？')
+}
+export function templateFor(id,scope=[]) {
+  const template = templates.find(t=>t.id===id)
+  if (!template || !scope.includes('charging')) return template
+  return {...template,modules:template.modules.map(m=>chargingParts[m.id] || m)}
+}
 const key = 'energy.ontology.demo.workbenches.v1'
 
 function valid(item) {

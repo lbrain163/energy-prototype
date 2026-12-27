@@ -22,6 +22,7 @@ function snapshot(props,session) {
     lines.push(['演示数据',view.name,view.range,view.scope].filter(Boolean).join(' '),
       ...view.metrics.map(m=>[m.label,m.value,m.unit,m.note].filter(x=>x!=null).join(' ')))
   }
+  if (view?.station) lines.push(...view.station)
   if (view?.operations) {
     const {total,states,orders,orderTotal,orderDone,completion}=view.operations
     lines.push('设备运行（当前）共 '+total+' 台，运行中 '+states.running+' 台，待机 '+states.standby+' 台，故障 '+states.fault+' 台，离线 '+states.offline+' 台',

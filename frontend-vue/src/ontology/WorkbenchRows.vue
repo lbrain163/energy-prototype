@@ -20,7 +20,7 @@ const bars = computed(()=>{
   }))
   return ranked.map((p,i)=>{
     const base = {project:p,name:p.name,color:palette[i]}
-    if (props.id==='online') return {...base,label:p.online+' / '+p.total+' 台 · '+share(p.online,p.total),width:share(p.online,p.total)}
+    if (props.id==='online') return {...base,label:p.online+' / '+p.total+' '+(p.portUnit || '台')+' · '+share(p.online,p.total),width:share(p.online,p.total)}
     if (props.id==='change') {
       const delta = p.usage-p.previous
       const max = Math.max(1,...ranked.map(row=>Math.abs(row.usage-row.previous)))
@@ -44,7 +44,7 @@ const signals = computed(()=>props.stats.alarms.map(a=>({...a,reading:alarmReadi
   <div v-else-if="id==='overview'">
     <button class="row" v-for="p in stats.projects" :key="p.id" @click="emit('project',p)">
       <Icon :name="p.icon || p.id"/>
-      <span><b>{{ p.name }}</b><small>在线 {{ p.online }} / {{ p.total }} 台</small></span>
+      <span><b>{{ p.name }}</b><small>在线 {{ p.online }} / {{ p.total }} {{ p.portUnit || '台' }}</small></span>
       <em class="pending">告警 {{ p.alerts.length }} 条</em>
       <Icon name="chevronRight" :size="16"/>
     </button>

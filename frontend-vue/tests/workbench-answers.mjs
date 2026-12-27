@@ -3,6 +3,9 @@ import test from 'node:test'
 import { createEnergy } from '../src/ontology/energy.js'
 import { projectList, projectSnapshot } from '../src/ontology/projects.js'
 import { boardAnswer, boardPrompts } from '../src/ontology/workbenchAnswers.js'
+import { preset, templateFor } from '../src/ontology/workbench.js'
+import { boardStats } from '../src/ontology/workbenchStats.js'
+import { breakdown, gauge } from '../src/ontology/workbenchVisuals.js'
 
 const project = id => ({kind:'project',scope:[id]})
 const solar = {kind:'solar',scope:['grid']}
@@ -59,9 +62,30 @@ test('全景只聚合已选项目，标注武汉当日截止时间',()=>{
   assert.doesNotMatch(ask(panorama,'用电趋势如何？'),/武汉|雅下/)
 })
 
+test('充电站可单独建工作台，全景混选时插座与设备分别统计',()=>{
+  const station = project('charging')
+  const template = templateFor('panorama')
+  assert.ok(template.scopes.some(p=>p.id==='charging'))
+  assert.ok(!preset(template).scope.includes('charging'))
+  const stats = boardStats(station,'day')
+  assert.equal(breakdown('areas',stats,'day').label,'总充电量')
+  assert.deepEqual(gauge('availability',stats).lines,[['在线插座',39],['离线插座',1]])
+  assert.match(ask(station,'当前插座在线率是多少？'),/97\.5%/)
+  assert.match(ask(panorama,'古镇裕兴北路充电站今日充电量是多少？'),/不在当前/)
+  const mixed = {...panorama,scope:[...panorama.scope,'charging']}
+  assert.match(ask(mixed,'各项目在线率如何？'),/209 \/ 212 台（插座另计）[\s\S]*39\/40 个插座在线，97\.5%/)
+  assert.doesNotMatch(ask(mixed,'哪个项目设备在线率最低？'),/古镇裕兴北路充电站/)
+  assert.match(ask(mixed,'古镇裕兴北路充电站今日充电量是多少？'),/古镇裕兴北路充电站[\s\S]*kWh/)
+  assert.match(ask(mixed,'充电站各分区充电量排名如何？'),/A区充电量.*kWh/)
+  assert.match(ask(mixed,'A-03当前功率是多少？'),/A03.*248 W/)
+  assert.match(ask(mixed,'A-2290 告警状态如何？'),/不在当前/)
+  assert.match(ask({...panorama,scope:['charging']},'各项目在线率如何？'),/插座在线率 97\.5%，在线 39 \/ 40 个插座/)
+})
+
 test('告警与工单按站点隔离，信号量读数和处理状态分别更新',()=>{
   const energy = createEnergy()
   const answer = q=>boardAnswer(alarm,'day',energy,q).text
+  assert.match(answer('无锡物流园充电站有哪些告警？'),/无锡物流园充电站/)
   assert.match(answer('告警等级如何分布？'),/重要 2 条.*严重 1 条/)
   assert.match(answer('各状态的告警有多少？'),/待处理 1 条.*已确认 1 条.*已恢复 1 条/)
   assert.match(answer('按时间顺序列出告警'),/08:55.*\n.*09:12.*\n.*09:40/)

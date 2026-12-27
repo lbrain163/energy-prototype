@@ -11,11 +11,11 @@ const visible = ref([true,true])
 const pointer = ref(null)
 const series = computed(() => props.snapshot.series[metric.value])
 const periods = computed(() => [({ day:'今日', month:'本月', year:'本年' })[props.period], props.snapshot.before])
-const rankingTitle = computed(() => ({ hospital:'区域用电排名', office:'楼层用电排名', grid:'供电来源占比', wuhan:'厂房用电排名' })[props.project.id])
+const rankingTitle = computed(() => ({ hospital:'区域用电排名', office:'楼层用电排名', grid:'供电来源占比', wuhan:'厂房用电排名', charging:'分区充电量排名' })[props.project.id])
 const total = computed(() => props.snapshot.ranking.reduce((sum, row) => sum + row.value, 0))
 const format = new Intl.NumberFormat('zh-CN').format
 function question(name) {
-  const measure = props.project.id === 'grid' ? '供电量' : '用电量'
+  const measure = props.project.id === 'grid' ? '供电量' : props.snapshot.series[0].label
   return name + periods.value[0] + '的' + measure + '和占比是多少？'
 }
 
@@ -97,7 +97,7 @@ function inspect(event) {
   <div class="project-analysis">
     <section class="trend">
       <header>
-        <h3>用能趋势 <small>{{ series.unit }}</small></h3>
+        <h3>{{ project.portUnit ? '充电趋势' : '用能趋势' }} <small>{{ series.unit }}</small></h3>
         <div class="legend" role="group" aria-label="趋势图例">
           <button v-for="(label,i) in periods" :key="i" :aria-pressed="visible[i]" :aria-label="'图例 '+label"
             :disabled="!visible[1-i]" @click="visible[i]=!visible[i]">{{ label }}</button>

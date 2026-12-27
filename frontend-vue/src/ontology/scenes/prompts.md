@@ -1,6 +1,6 @@
 # 建筑场景生成提示词
 
-使用内置 image_gen 生成三张原型示意图。医院和办公楼采用通用段落与对应建筑段落拼接，武汉基地使用独立提示词。输出按原尺寸转为 WebP。建筑布局与设备位置均为示意。
+使用内置 image_gen 生成四张原型示意图。医院和办公楼采用通用段落与对应建筑段落拼接，武汉基地和充电站使用独立提示词。输出按原尺寸转为 WebP。建筑布局与设备位置均为示意。
 
 ## 通用段落
 
@@ -26,3 +26,7 @@ Composition: Crisp oblique bird's eye view from high above and slightly to the r
 Subject: Modern pristine pearl-white factory buildings, each with reflective blue glass ribbon windows, geometric loading docks, and on each roof, two wide fields of dark cobalt blue photovoltaic modules divided by a single bank of silver industrial ventilation fans. Around the buildings, precise service roads, small white trucks, a few tiny parked cars, landscaped lawns and rows of fresh green trees. Only along the outside edges distant quiet desaturated pale blue-white simplified city models.
 Style: Exquisite realistic 3D architectural scale model, premium miniature city masterplan, bright clear sunlight from upper left, soft blue shadows, crisp fine detail and accurate architectural geometry, fresh and airy.
 Constraints: Absolutely no text, Chinese characters, logos, numbers, signage, labels, badges, pins, overlays, UI, captions, borders or watermark. No symbols on roofs, no glow or light trails.
+
+## 古镇裕兴北路充电站（charging.webp）
+
+2:1 architectural model of a landscaped two-wheeler charging station in Guangdong. Elevated oblique aerial view, four open-sided white shelters in a two by two layout with a cross-shaped walkway. Each has ten blue charging sockets and ten marked bays, with a mix of parked electric scooters and empty spaces. Bright sunlight, clean blue and white details, realistic trees. No cars, logos, captions, labels or UI elements.

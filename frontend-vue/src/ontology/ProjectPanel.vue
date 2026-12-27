@@ -8,7 +8,7 @@ const props = defineProps({ current:String })
 const emit = defineEmits(['select'])
 const query = ref('')
 const found = computed(() => projectList.filter(p =>
-  [p.name,p.type,p.description].join(' ').includes(query.value.trim().replace('五莲县人民医院','五莲县医院'))))
+  [p.name,p.type,p.description,p.address,p.stationId].join(' ').includes(query.value.trim().replace('五莲县人民医院','五莲县医院'))))
 watch(() => props.current, id => {
   if (!found.value.some(item => item.id === id)) query.value = ''
 })
@@ -22,7 +22,7 @@ watch(() => props.current, id => {
     <button v-for="p in found" :key="p.id" :data-project="p.id" :aria-current="current === p.id ? 'true' : undefined"
       class="project" @click="emit('select',p)">
       <span class="symbol"><Icon :name="p.icon || p.id" :size="19"/></span>
-      <span class="item"><strong>{{ p.name }}</strong><small>{{ p.type }}<i></i>{{ p.total }} 台设备</small></span>
+      <span class="item"><strong>{{ p.name }}</strong><small>{{ p.type }}<i></i>{{ p.total }} {{ p.portUnit || '台设备' }}</small></span>
     </button>
     <p v-if="!found.length">没有匹配的项目</p>
   </nav>

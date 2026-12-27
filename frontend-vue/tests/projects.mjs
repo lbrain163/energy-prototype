@@ -51,7 +51,7 @@ try {
   await menu.fill('无此项目')
   assert.equal(await loc('[data-project]').count(),0)
   await click('清空项目搜索')
-  assert.equal(await loc('[data-project]').count(),4)
+  assert.equal(await loc('[data-project]').count(),5)
   await click('收起项目目录')
   await click('展开项目目录')
   await loc('.visual img').evaluate(n => n.decode())
@@ -195,13 +195,50 @@ try {
   await click('今日')
   console.log('通过 · 武汉基地厂房负荷、分级告警、设备工单、用水趋势及问答')
 
+  await search('广东省中山市古镇裕兴北路充电站')
+  assert.equal(await title.innerText(),'古镇裕兴北路充电站')
+  assert.deepEqual(await kpis.allInnerTexts(),['78 kWh','94 单','148 元','97.5 %'])
+  assert.equal(await loc('[data-port]').count(),40)
+  await click('放大项目场景')
+  await loc('dialog[open] [data-node=zoneD]').click()
+  assert.equal(await loc('[data-port]').count(),10)
+  const status = name => loc('.filters [data-state="'+name+'"]').click()
+  await status('空闲')
+  assert.equal(await loc('[data-port]').count(),1)
+  assert.match(await loc('.port-info').innerText(),/D02 插座.*空闲/s)
+  await click('返回全站插座')
+  for (const [state,count] of [['空闲',10],['充电中',27],['停用',1],['离线',1],['故障',1],['全部',40]]) {
+    await status(state)
+    assert.equal(await loc('[data-port]').count(),count)
+  }
+  await loc('[data-port=A01]').click()
+  assert.match(await loc('.port-info').innerText(),/226 W.*118 分钟.*0.44 kWh/s)
+  await loc('.notice').last().click()
+  assert.match(await loc('.port-info').innerText(),/D07 插座.*通信中断/s)
+  await loc('.notice').first().click()
+  assert.match(await loc('.port-info').innerText(),/B06 插座.*68 ℃/s)
+  await loc('.port-info .ask').click()
+  assert.match(await draft.inputValue(),/B06/)
+  assert.match(await send(),/B06.*过温保护/s)
+  await close()
+  await click('本月')
+  assert.match(await total.innerText(),/2,236 kWh/)
+  await choose('趋势指标','充电收入')
+  await plot.hover()
+  assert.match(await loc('.trend .tooltip').innerText(),/本月.*元.*上月.*元/s)
+  await loc('.business button').last().click()
+  assert.match(await send(),/4,253 元.*场租.*毛利率/s)
+  await close()
+  await click('今日')
+  console.log('通过 · 充电站分区定位、五类状态、告警、单口详情、趋势和经营问答')
+
   for (const width of [1280,1024,768,390,320]) {
     await page.setViewportSize({width,height:844})
-    for (const id of ['office','hospital','wuhan','grid']) {
+    for (const id of ['office','hospital','wuhan','charging','grid']) {
       if (width <= 940) await click('展开项目目录')
       await project(id)
       await page.waitForFunction(id => document.querySelector('.project-detail .visual [data-node="'+id+'"]'),
-        {office:'upper',hospital:'ward',wuhan:'shop1',grid:'load'}[id])
+        {office:'upper',hospital:'ward',wuhan:'shop1',charging:'zoneA',grid:'load'}[id])
       if (id === 'wuhan') {
         await loc('.visual img').evaluate(n=>n.decode())
         await click('本年')
@@ -218,6 +255,17 @@ try {
         })
         assert.ok(controlsFit,'厂房选择器或场景标记遮挡 '+width)
       }
+      if (id === 'charging') {
+        await loc('.visual img').evaluate(n=>n.decode())
+        assert.ok(await loc('.monitor').evaluate(n=>n.scrollWidth <= n.clientWidth+1))
+        if (width===390) {
+          await point('zoneC')
+          await loc('[data-port=C09]').click()
+          await loc('.port-info .ask').click()
+          assert.match(await send(),/C09.*304 W/s)
+          await close()
+        }
+      }
       const isolated = await loc('.visual [data-node]').evaluateAll(nodes => {
         const boxes = nodes.map(n=>n.getBoundingClientRect())
         return boxes.every((a,i)=>boxes.slice(i+1).every(b=>a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top))
@@ -233,7 +281,7 @@ try {
     await close()
   }
   await page.setViewportSize({width:1440,height:900})
-  for (const [id,name] of [['hospital','五莲县医院'],['office','南岸分公司能源管控'],['wuhan','武汉基地智慧厂务'],['grid','雅下微电网能源监控平台']]) {
+  for (const [id,name] of [['hospital','五莲县医院'],['office','南岸分公司能源管控'],['wuhan','武汉基地智慧厂务'],['charging','古镇裕兴北路充电站'],['grid','雅下微电网能源监控平台']]) {
     await page.goto('http://127.0.0.1:5173/#/ontology?project='+id)
     await page.getByRole('heading',{name,exact:true}).waitFor()
     assert.equal(await title.innerText(),name)
@@ -243,7 +291,7 @@ try {
   await loc('[data-go=chat]').click()
   await page.waitForURL('http://127.0.0.1:5173/#/ontology')
   assert.deepEqual(errors,[])
-  console.log('通过 · 五种视口、四场景热点互不遮挡、移动端问答，无控制台或网络错误')
+  console.log('通过 · 五种视口、五场景热点互不遮挡、移动端问答，无控制台或网络错误')
 } finally {
   await browser.close()
 }

@@ -1,5 +1,6 @@
 <script>
 const paths = {
+  plug:'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0V8Zm7 10v4',
   bars:'M3 3v18h18M8 17v-5m5 5V4m5 13V8',
   donut:'M10 3a9 9 0 1 0 11 11h-5a4 4 0 1 1-6-6ZM14 3v7h7a9 9 0 0 0-7-7Z',
   gauge:'M4 18a10 10 0 1 1 16 0H4Zm8-4 5-6M5 12h1m12 0h1M12 5v1',

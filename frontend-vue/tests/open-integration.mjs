@@ -245,6 +245,19 @@ try {
   await expectUnselected()
   console.log('通过 · 工作会话没有预选智能体，支持手动选择、移除、直接提问和历史会话关联')
 
+  await go('projects')
+  await loc('[data-project="charging"]').click()
+  await loc('.notice').first().click()
+  await loc('.port-info .ask').click()
+  await click('发送')
+  await reply.locator('strong').filter({hasText:'W-601'}).waitFor()
+  const prompt = chats.at(-1).question
+  assert.match(prompt,/^B06 插座当前状态如何？.*古镇裕兴北路充电站.*ZS-GZ-0040.*B06 故障.*68.*D10 停用/s)
+  assert.ok(prompt.length < 3000)
+  assert.doesNotMatch(await loc('.project-chat').innerText(),/能源管家关联资料|D10 停用/)
+  await click('关闭项目问答')
+  console.log('通过 · 充电站问答携带站点信息、趋势、插座读数和告警，关联数据不回显')
+
   await go('knowledge')
   offline=true
   await page.reload()
@@ -254,7 +267,7 @@ try {
   await ask('储能柜过温如何处置？')
   await page.getByRole('alert').filter({hasText:'平台测试连接中断'}).waitFor()
   assert.equal(await loc('.reply').count(),0)
-  assert.equal(chats.length,5)
+  assert.equal(chats.length,6)
   await settings()
   await click('模拟问答')
   const calls = requests.length

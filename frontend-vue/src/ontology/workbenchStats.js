@@ -41,12 +41,17 @@ export function boardStats(item, period, energy) {
   const base = {projects,ranked}
   if (kind === 'panorama') {
     const hours = period==='day' && scope.includes('wuhan') ? '武汉基地计至 18:00' : '已选项目合计'
-    const count = sum(projects.map(p=>p.total))
-    const online = sum(projects.map(p=>p.online))
+    // 设备与插座不能共用分母。混选时汇总设备，插座在线率在项目明细单列。
+    const devices = projects.filter(p=>!p.portUnit)
+    const counted = devices.length ? devices : projects
+    const count = sum(counted.map(p=>p.total))
+    const online = sum(counted.map(p=>p.online))
+    const unit = devices.length ? '台' : counted[0].portUnit
+    const note = online+' / '+count+' '+unit+(counted.length<projects.length ? '（插座另计）' : '')
     const metrics = [
       {label:'项目数量',value:projects.length,unit:'个',note:'当前统计范围'},
       {label:'合计用电量',value:fmt(sum(ranked.map(p=>p.usage))),unit:'kWh',note:hours},
-      {label:'设备在线率',value:share(online,count),note:online+' / '+count+' 台'},
+      {label:devices.length?'设备在线率':'插座在线率',value:share(online,count),note},
       {label:'项目告警',value:sum(projects.map(p=>p.alerts.length)),unit:'条',note:'当前全部项目告警'}
     ]
     return {...base,metrics}

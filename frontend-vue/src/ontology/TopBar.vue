@@ -23,7 +23,7 @@ const results = computed(() => {
   const groups = [
     props.sessions.map(s => ({ icon:'chat', type:s.example?'示例会话':'会话', title:s.name, session:s, more:sessionKeywords(s) })),
     projectList.map(project => ({icon:'projects', type:'项目', title:project.name, project, id:project.id,
-      more:[project.type,project.description,project.id === 'hospital' ? '五莲县人民医院' : ''].join(' ')})),
+      more:[project.type,project.description,project.address,project.stationId,project.id === 'hospital' ? '五莲县人民医院' : ''].join(' ')})),
     DEVICES.map(d => ({ icon:'devices', type:'设备', title:d.name, id:d.id, more:SITES.find(s => s.id === d.siteId)?.name })),
     ALARMS.map(a => ({ icon:'bell', type:'告警', title:a.name, id:a.id, section:'events', more:[a.deviceCode, a.variable, props.energy.alarmStatus[a.id]].join(' ') })),
     WORK_ORDERS.map(o => ({ icon:'orders', type:'工单', title:o.name, id:o.id, section:'orders', more:[o.assignee, o.alarmId, props.energy.orderStatus[o.id]].join(' ') })),

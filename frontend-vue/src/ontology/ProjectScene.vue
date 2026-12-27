@@ -2,6 +2,7 @@
 import Icon from './Icon.vue'
 import hospital from './scenes/hospital.webp'
 import office from './scenes/office.webp'
+import charging from './scenes/charging.webp'
 import wuhan from './scenes/wuhan.webp'
 import solar from './equipment/solar.webp'
 import storage from './equipment/storage.webp'
@@ -9,12 +10,13 @@ import diesel from './equipment/generator.webp'
 
 const props = defineProps({ project:Object, selected:String, readings:Object })
 defineEmits(['select'])
-const art = { hospital, office, wuhan }
+const art = { hospital, office, wuhan, charging }
 const equipment = { solar, storage, diesel }
 // 相对原图的百分比坐标。在任意尺寸下保持原图宽高比，标记始终指向同一栋楼。
 const pins = {
   solar:[14,51], ward:[51,30], backup:[88,60], clinic:[51,66],
   ac:[40,12], upper:[66,43], lower:[44,68],
+  zoneA:[26,29], zoneB:[74,29], zoneC:[25,62], zoneD:[75,62],
   shop1:[26,68], shop2:[30,25], shop3:[73,25], shop4:[76,68]
 }
 const lines = {
@@ -43,8 +45,8 @@ const alarm = node => props.project.alerts.find(item => item.area === node.name)
         <span><span class="label">{{ n.name }}<i v-if="alarm(n)" aria-label="有告警"></i></span><b>{{ n.value }}</b></span>
       </button>
     </div>
-    <div v-else class="campus" :class="{factory:project.id === 'wuhan'}">
-      <img :src="art[project.id]" :alt="project.name + '建筑场景示意'">
+    <div v-else class="campus" :class="{factory:project.id === 'wuhan' || project.portUnit, station:project.portUnit}">
+      <img :src="art[project.id]" :alt="project.portUnit ? '两轮电动车充电站示意图，四座车棚各有十个插座' : project.name + '建筑场景示意'">
       <button v-for="n in project.nodes" :key="n.id" class="pin" :class="{ alarm:alarm(n) }" :data-level="alarm(n)?.level" :data-node="n.id"
         :style="{left:pins[n.id][0]+'%',top:pins[n.id][1]+'%'}"
         :aria-pressed="selected === n.id" @click="$emit('select',n)">
@@ -54,7 +56,7 @@ const alarm = node => props.project.alerts.find(item => item.area === node.name)
         </span><i></i>
       </button>
     </div>
-    <div class="online"><i></i>设备在线 <b>{{ project.online }} / {{ project.total }}</b> 台</div>
+    <div class="online"><i></i>{{ project.portUnit ? '插座在线' : '设备在线' }} <b>{{ project.online }} / {{ project.total }}</b> {{ project.portUnit ? '个' : '台' }}</div>
   </section>
 </template>
 
@@ -124,6 +126,7 @@ const alarm = node => props.project.alerts.find(item => item.area === node.name)
   .factory .pin { --stem:5px; transform:translateY(3px) }
   .factory .pin span { line-height:1.15; padding:2px 5px }
   .factory .pin small { font-size:10px }
+  .station .pin small { display:none }
   .factory + .online { font-size:10px; gap:3px }
 }
 @container scene (max-width:330px) {
