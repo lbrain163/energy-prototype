@@ -74,7 +74,7 @@ function panoramaAnswer(stats, text, previous) {
   if (!/用电|电量|能耗|占比|排名|排行|环比|对比|变化|增长|增幅|降幅|上升|下降|趋势|高峰|峰值/.test(text)) return
   const field = previous ? 'previous' : 'usage'
   const usage = total(field)
-  const lines = ['合计用电量 '+fmt(usage)+' kWh。']
+  const lines = ['**合计用电量 '+fmt(usage)+' kWh**。']
   if (!previous && /变化|增长|下降|上升|环比|对比|相比|比上期|增幅|降幅/.test(text)) {
     const delta = p=>p.usage-p.previous
     const describe = n=>n===0?'持平':(n>0?'增加 ':'减少 ')+fmt(Math.abs(n))+' kWh'
@@ -82,18 +82,18 @@ function panoramaAnswer(stats, text, previous) {
     const direction = /降|减/.test(text) ? 1 : -1
     const sortBy = /增幅|降幅|增长率/.test(text) ? p=>delta(p)/p.previous : delta
     for (const p of [...ranked].sort((a,b)=>direction*(sortBy(a)-sortBy(b)))) {
-      lines.push(p.name+' · '+describe(delta(p))+'（'+share(delta(p),p.previous)+'）')
+      lines.push('- '+p.name+' · '+describe(delta(p))+'（'+share(delta(p),p.previous)+'）')
     }
   } else if (/趋势|高峰|峰值/.test(text)) {
     // 武汉按实际采样范围取峰值，不能把 18:00 后的缺失数据补成零。
     for (const p of ranked) {
       const values = p.snapshot.series[0][previous?'previous':'values']
       const peak = Math.max(...values)
-      lines.push(p.name+' · 峰值 '+fmt(peak)+' kWh（'+p.snapshot.labels[values.indexOf(peak)]+'）')
+      lines.push('- '+p.name+' · 峰值 '+fmt(peak)+' kWh（'+p.snapshot.labels[values.indexOf(peak)]+'）')
     }
   } else {
     for (const p of [...ranked].sort((a,b)=>b[field]-a[field])) {
-      lines.push(p.name+' · '+fmt(p[field])+' kWh，占比 '+share(p[field],usage))
+      lines.push('- '+p.name+' · '+fmt(p[field])+' kWh，占比 '+share(p[field],usage))
     }
   }
   return lines.join('\n')
@@ -129,17 +129,17 @@ export function boardAnswer(item, period, energy, question, previousQuestion='')
     const scope = sites.length ? sites.map(s=>s.id) : item.scope
     const title = sites.map(s=>s.name).join('、') || SITES.find(s=>scope.includes(s.id))?.name || '全部告警站点'
     const body = alarmsAnswer(boardStats({...item,scope}, selected, energy), energy, text)
-    return body ? reply(title+' · 当前\n'+body) : unsupported()
+    return body ? reply('## '+title+' · 当前\n\n'+body) : unsupported()
   }
   const scope = previous ? {day:'昨日',month:'上月',year:'上年'}[selected] : periods[selected]
   const multiple = item.kind==='panorama' && (projects.length!==1 || /占比|排行|排名/.test(text))
   const range = projects.length && !(multiple && projects.length===1) ? projects : item.scope
   const stats = boardStats({...item, scope:range}, selected, energy)
-  const cutoff = selected==='day' && range.includes('wuhan') ? '\n武汉基地日数据截至 18:00。' : ''
+  const cutoff = selected==='day' && range.includes('wuhan') ? '\n\n武汉基地日数据截至 18:00。' : ''
   if (multiple) {
     const body = panoramaAnswer(stats,text,previous)
     const now = /告警|异常|报警|在线|离线|设备/.test(text)
-    return body ? reply((now?'当前':scope)+' · '+stats.projects.length+' 个项目\n'+body+(now?'':cutoff)) : unsupported()
+    return body ? reply('## '+(now?'当前':scope)+' · '+stats.projects.length+' 个项目\n\n'+body+(now?'':cutoff)) : unsupported()
   }
   const project = stats.projects[0]
   if (/节点.*功率/.test(text)) {
@@ -158,7 +158,7 @@ export function boardAnswer(item, period, energy, question, previousQuestion='')
     const key = previous ? 'previous' : 'values'
     const generated = sum(stats.generated[key])
     const usage = sum(stats.snapshot.series[0][key])
-    return reply(project.name+' · '+scope+'\n光伏发电 '+fmt(generated)+' kWh，项目用电 '+fmt(usage)+' kWh，用电覆盖率 '+share(generated,usage)+'。\n按光伏全部自用估算，可减少外购电 '+fmt(generated)+' kWh。')
+    return reply('## '+project.name+' · '+scope+'\n\n光伏发电 '+fmt(generated)+' kWh，项目用电 '+fmt(usage)+' kWh，用电覆盖率 '+share(generated,usage)+'。\n\n> 按光伏全部自用估算，可减少外购电 '+fmt(generated)+' kWh。')
   }
   let query = text
   if (item.kind==='solar' && !/用电|告警|设备|储能/.test(text)) {

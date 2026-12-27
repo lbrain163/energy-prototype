@@ -1,6 +1,7 @@
 <script setup>
 import {computed, nextTick, onMounted, ref} from 'vue'
 import Composer from './Composer.vue'
+import ReplyBody from './ReplyBody.vue'
 import Icon from './Icon.vue'
 import EnergyFlow from './EnergyFlow.vue'
 import {answerQuestion,deviceStatus,signalRows} from './energy'
@@ -56,6 +57,22 @@ function getAnswer(question, refs) {
 }
 const composer = ref(null)
 const log = ref(null)
+const generating = computed(()=>!!s.messages.at(-1)?.playback?.active)
+let follow = true
+function trackScroll({target}) {
+  follow = target.scrollHeight-target.scrollTop-target.clientHeight < 32
+}
+function followReply() {
+  nextTick(()=>{ if (follow) bottom() })
+}
+function stop() {
+  if (generating.value) s.messages.at(-1).playback.active = false
+  composer.value?.focus()
+}
+function complete(index) {
+  s.messages[index].playback = null
+  followReply()
+}
 const status = computed(() => {
   const d = props.device
   return d.online && !props.energy.onboarded.has(d.id) ? '待接入' : deviceStatus(props.energy, d)
@@ -82,7 +99,7 @@ defineExpose({focus: () => composer.value?.focus()})
 function bottom() { if (log.value) log.value.scrollTop = log.value.scrollHeight }
 function send(text) {
   const question = text.trim()
-  if (!question) return
+  if (!question || generating.value) return
   if (!s.messages.length) s.name = prompts.find(p=>p.text===question)?.name || question.slice(0,36)
   const refs = s.references.filter(doc=>exists(doc.id))
   const answer = getAnswer(question, refs)
@@ -91,7 +108,10 @@ function send(text) {
     recordKnowledge(ids, !!props.library || !embedded.value, props.library?.category)
   }
   error.value = ''
-  s.messages.push({question, answer, agent:s.agent?.name, model:s.model.name,
+  const playback = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? null : {active:true,started:performance.now(),visible:1}
+  follow = true
+  s.messages.push({question, answer, playback, agent:s.agent?.name, model:s.model.name,
     attachments:s.files.map(f=>f.name), references:refs})
   if (!embedded.value && answer.deviceId) s.deviceId = answer.deviceId
   if (s.example) emit('continue-example',s)
@@ -100,7 +120,7 @@ function send(text) {
   s.references = []
   nextTick(() => {
     bottom()
-    if (answer.onboard) composer.value.onboard()
+    if (answer.onboard) composer.value?.onboard()
   })
 }
 onMounted(()=>{ if (!s.example) bottom() })
@@ -132,9 +152,9 @@ onMounted(()=>{ if (!s.example) bottom() })
         {{ prompt }}<Icon name="arrowRight" :size="14"/>
       </button>
     </div>
-    <div v-if="s.messages.length" ref="log" class="log" role="log" aria-label="对话记录">
+    <div v-if="s.messages.length" ref="log" class="log" role="log" aria-label="对话记录" :aria-busy="generating" @scroll="trackScroll">
       <div class="thread">
-        <article v-for="({question,agent,attachments,references,model,answer},i) in s.messages" :key="i">
+        <article v-for="({question,agent,attachments,references,model,answer,playback},i) in s.messages" :key="i">
           <div class="question">
             {{ question }}
             <small v-for="(file,j) in attachments" :key="j"><Icon name="clip" :size="15"/> {{ file }} · 仅本地</small>
@@ -143,37 +163,46 @@ onMounted(()=>{ if (!s.example) bottom() })
               {{ doc.text.slice(0,1200) }}{{ doc.text.length>1200 ? '…' : '' }}
             </details>
           </div>
-          <h3><span><Icon name="bot" :size="18"/></span>{{ agent || '能源管家' }}<small>{{ model }} · 模拟回答</small></h3>
-          <div class="reply">{{ answer.text }}</div>
-          <div v-if="answer.sources?.length" class="sources">
-            <details v-for="(source,index) in answer.sources" :key="source.id">
-              <summary><Icon name="book" :size="14"/> [{{ index+1 }}] {{ source.name }}</summary>
-              <p>{{ source.text.slice(0,1500) }}{{ source.text.length>1500 ? '…' : '' }}</p>
-              <button v-if="exists(source.id)" @click="download(source)"><Icon name="download" :size="14"/> 下载原件</button>
-              <small v-else>原件已移除</small>
-            </details>
+          <h3>
+            <span><Icon name="bot" :size="18"/></span>{{ agent || '能源管家' }}
+            <small>{{ model }} · 模拟回答</small>
+            <small v-if="playback?.active" class="generating">正在生成</small>
+          </h3>
+          <ReplyBody :text="answer.text" :playback="playback" @progress="followReply" @complete="complete(i)"/>
+          <div v-if="playback && !playback.active" class="stopped">
+            已停止生成 <button @click="complete(i)">显示完整回答</button>
           </div>
-          <template v-if="preferences.memoryEnabled && answer.memories">
-            <details class="recall" v-for="memory in preferences.memories.filter(m=>m.enabled && answer.memories.includes(m.id))" :key="memory.id">
-              <summary><Icon name="memory" :size="14"/> 相关记忆 · {{ memory.title }}</summary>
-              {{ memory.text }}
-            </details>
+          <template v-if="!playback">
+            <div v-if="answer.sources?.length" class="sources">
+              <details v-for="(source,index) in answer.sources" :key="source.id">
+                <summary><Icon name="book" :size="14"/> [{{ index+1 }}] {{ source.name }}</summary>
+                <p>{{ source.text.slice(0,1500) }}{{ source.text.length>1500 ? '…' : '' }}</p>
+                <button v-if="exists(source.id)" @click="download(source)"><Icon name="download" :size="14"/> 下载原件</button>
+                <small v-else>原件已移除</small>
+              </details>
+            </div>
+            <template v-if="preferences.memoryEnabled && answer.memories">
+              <details class="recall" v-for="memory in preferences.memories.filter(m=>m.enabled && answer.memories.includes(m.id))" :key="memory.id">
+                <summary><Icon name="memory" :size="14"/> 相关记忆 · {{ memory.title }}</summary>
+                {{ memory.text }}
+              </details>
+            </template>
+            <div class="metrics" v-if="answer.board" aria-label="设备信号量">
+              <span v-for="row in signalRows(energy,answer.deviceId)" :key="row.key" :class="{ fault:row.abnormal }">
+                {{ row.name }}{{ row.abnormal ? (row.high ? '偏高' : '偏低') : '' }}<b>{{ row.display }}</b>
+                <small v-if="row.range">正常范围 {{ row.range }}</small>
+              </span>
+            </div>
+            <div v-if="(!scene && !embedded) || i === s.messages.length - 1" class="links">
+              <button v-if="!embedded && !references?.length" class="remember" :disabled="saved(question)" @click="remember(question)" title="将这条提问加入个人会话记忆">
+                <Icon name="memory" :size="15"/>{{ saved(question) ? '已记住' : '记住这条提问' }}
+              </button>
+              <button v-if="!device && answer.deviceId" @click="emit('device',answer.deviceId)"><Icon name="devices" :size="15"/>设备详情</button>
+              <button v-if="!device && answer.deviceId && scene?.group!=='ops'" @click="emit('ops',answer.deviceId)"><Icon name="ops" :size="15"/>查看运维</button>
+              <button v-for="cmd in answer.commandNames" :key="cmd" @click="composer.fill('执行 '+answer.deviceId+' 命令 '+cmd)">{{ cmd }}</button>
+              <button v-for="p in answer.followups" :key="p" @click="composer.fill(p)">{{ device ? p.replace(' '+device.id+' ', '') : p }}</button>
+            </div>
           </template>
-          <div class="metrics" v-if="answer.board" aria-label="设备信号量">
-            <span v-for="row in signalRows(energy,answer.deviceId)" :key="row.key" :class="{ fault:row.abnormal }">
-              {{ row.name }}{{ row.abnormal ? (row.high ? '偏高' : '偏低') : '' }}<b>{{ row.display }}</b>
-              <small v-if="row.range">正常范围 {{ row.range }}</small>
-            </span>
-          </div>
-          <div v-if="(!scene && !embedded) || i === s.messages.length - 1" class="links">
-            <button v-if="!embedded && !references?.length" class="remember" :disabled="saved(question)" @click="remember(question)" title="将这条提问加入个人会话记忆">
-              <Icon name="memory" :size="15"/>{{ saved(question) ? '已记住' : '记住这条提问' }}
-            </button>
-            <button v-if="!device && answer.deviceId" @click="emit('device',answer.deviceId)"><Icon name="devices" :size="15"/>设备详情</button>
-            <button v-if="!device && answer.deviceId && scene?.group!=='ops'" @click="emit('ops',answer.deviceId)"><Icon name="ops" :size="15"/>查看运维</button>
-            <button v-for="cmd in answer.commandNames" :key="cmd" @click="composer.fill('执行 '+answer.deviceId+' 命令 '+cmd)">{{ cmd }}</button>
-            <button v-for="p in answer.followups" :key="p" @click="composer.fill(p)">{{ device ? p.replace(' '+device.id+' ', '') : p }}</button>
-          </div>
         </article>
       </div>
     </div>
@@ -195,7 +224,8 @@ onMounted(()=>{ if (!s.example) bottom() })
         <p>从设备监测到告警处置，随时解答你的能源业务问题</p>
       </header>
       <small v-if="error" role="alert">{{ error }}</small>
-      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs" @send="send"/>
+      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs"
+                :generating="generating" @send="send" @stop="stop"/>
       <template v-if="!embedded && !s.messages.length">
         <div class="suggestions" aria-label="快捷问题">
           <button v-for="p in prompts" :key="p.name"
@@ -255,7 +285,10 @@ article {margin-bottom:32px}
 h3 {display:flex; align-items:center; gap:9px; font-size:15px; margin:23px 0 9px}
 h3 span {display:grid; place-items:center; width:29px; height:29px; border-radius:10px; background:linear-gradient(125deg,#547ffd,#7752ee); color:white}
 h3 small,.notice {font-size:12px; color:var(--muted); font-weight:400}
-.reply {white-space:pre-line}
+.generating { color:var(--accent) }
+.stopped { color:var(--muted); font-size:12px; margin-top:12px }
+.stopped button { color:var(--accent); margin-left:6px; padding:4px }
+.stopped button:hover { text-decoration:underline }
 .sources,.recall { margin-top:9px; font-size:13px; color:#465776 }
 .sources summary,.recall summary,.sources button { color:var(--accent); cursor:pointer }
 .sources details { border:1px solid var(--line); border-radius:8px; margin:6px 0; padding:6px 9px; background:white }

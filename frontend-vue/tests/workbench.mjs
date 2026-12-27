@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'})
 try {
-  const page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
+  const page = await browser.newPage({locale:'zh-CN',reducedMotion:'reduce',viewport:{width:1440,height:900}})
   const url = 'http://127.0.0.1:5173/#/ontology?view=workbench'
   page.setDefaultTimeout(4500)
   const errors = []

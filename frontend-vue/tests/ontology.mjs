@@ -5,7 +5,7 @@ import { chromium } from 'playwright'
 const base = 'http://127.0.0.1:5173/'
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'})
 try {
-  const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'})
+  const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce'})
   page.setDefaultTimeout(5000)
   const errors = [], requests = []
   page.on('pageerror', err => errors.push(err.message))
@@ -101,7 +101,7 @@ try {
   assert.equal(requests.length,requestCount)
   assert.match(await el('.question').innerText(),/电量.csv/)
   assert.ok((await el('.question').innerText()).includes(reference))
-  assert.match(await el('.thread h3').innerText(),/设备诊断智能体.*Qwen-Plus/s)
+  assert.match(await el('.thread article > h3').innerText(),/设备诊断智能体.*Qwen-Plus/s)
   assert.match(await el('.reply').innerText(),/WO2290/)
   await click('搜索会话')
   await el('.ai-find-session').fill('储能过温排查')
@@ -153,7 +153,6 @@ try {
   assert.ok(await motionCount() > 0)
   await page.emulateMedia({reducedMotion:'reduce'})
   assert.equal(await motionCount(), 0)
-  await page.emulateMedia({reducedMotion:null})
   await el('.device-visual').click()
   await button('关闭图片').click()
   const anomaly = el('.device-detail .anomaly')

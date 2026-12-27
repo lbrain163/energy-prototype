@@ -50,8 +50,8 @@ test('光伏图表与追问使用选中周期和实际发电数据',()=>{
 })
 
 test('全景只聚合已选项目，标注武汉当日截止时间',()=>{
-  assert.match(ask(panorama,'各项目用电占比如何？'),/14,320.*\n五莲.*87.2%/)
-  assert.match(ask(panorama,'各项目用电量比上期变化多少？'),/增加 248 kWh.*\n五莲.*384.*\n南岸.*136/)
+  assert.match(ask(panorama,'各项目用电占比如何？'),/14,320.*\n- 五莲.*87\.2%/)
+  assert.match(ask(panorama,'各项目用电量比上期变化多少？'),/增加 248 kWh.*\n- 五莲.*384.*\n- 南岸.*136/)
   assert.match(ask(panorama,'各项目设备在线率如何？'),/209 \/ 212/)
   assert.match(ask(panorama,'各项目有哪些告警？'),/共 2 条告警/)
   assert.match(ask(panorama,'武汉用电多少？'),/不在当前/)

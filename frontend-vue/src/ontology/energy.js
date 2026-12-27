@@ -68,29 +68,38 @@ function relations(site) {
   const devices = DEVICES.filter(item => item.siteId === site.id)
   const plans = PRICE_PLANS.filter(plan => plan.siteId === site.id)
   const issue = QUALITY_ISSUES.find(item => item.target === site.id)
-  const lines = [sitePath(site), `站点下共有 ${devices.length} 台设备。`]
+  const lines = ['## 站点关系', sitePath(site), '', `**站点下共有 ${devices.length} 台设备**，以下按设备、告警和工单列出。\n`]
   for (const device of devices) {
     const events = alarmsOf(device.id).map(item => [item.id, orderOf(item)?.id].filter(Boolean).join(' → '))
-    lines.push([device.name.includes(device.id) ? device.name : device.name + ' ' + device.id, ...events].join(' → '))
+    lines.push('- ' + [device.name.includes(device.id) ? device.name : device.name + ' ' + device.id, ...events].join(' → '))
   }
+  lines.push('')
   if (plans.length) lines.push(`电价方案 ${plans.map(plan => plan.id).join('、')}，谷段 ${plans[0].valley}，峰段 ${plans[0].peak}。`)
   else lines.push('暂无分时电价方案。')
-  if (issue) lines.push(`${issue.rule}待核实，${issue.desc}。`)
+  if (issue) lines.push(`\n> ${issue.rule}待核实，${issue.desc.replace(/^点位 /,'站点 ')}。`)
   return lines.join('\n')
 }
 
 function samples(device, key) {
   const rows = device.history.slice(-3)
-  const lines = rows.map(({ time, ...values }) => time + '  ' + Object.entries(values)
-    .filter(([name]) => !key || name === key)
-    .map(([name, value]) => `${metricLabel(name)} ${value} ${metricUnit(name)}`).join('，'))
+  const title = `${device.id} 最近 ${rows.length} 次历史采样`
   if (key && rows.length > 1) {
+    const unit = metricUnit(key)
     const first = rows[0][key]
     const delta = rows.at(-1)[key] - first
     const ratio = first ? `（${(100 * Math.abs(delta) / first).toFixed(1)}%）` : ''
-    lines.push(delta ? `末次比首次${delta > 0 ? '上升' : '下降'} ${+Math.abs(delta).toFixed(2)} ${metricUnit(key)}${ratio}。` : '末次与首次持平。')
+    return [
+      '## ' + title, '',
+      `| 采样时间 | ${metricLabel(key)} |`,
+      '| --- | ---: |',
+      ...rows.map(row => `| ${row.time} | ${row[key]} ${unit} |`), '',
+      delta ? `末次比首次**${delta > 0 ? '上升' : '下降'} ${+Math.abs(delta).toFixed(2)} ${unit}**${ratio}。` : '末次与首次持平。'
+    ].join('\n')
   }
-  return `${device.id} 最近 ${rows.length} 次历史采样\n${lines.join('\n')}`
+  const lines = rows.map(({ time, ...values }) => time + '  ' + Object.entries(values)
+    .filter(([name]) => !key || name === key)
+    .map(([name, value]) => `${metricLabel(name)} ${value} ${metricUnit(name)}`).join('，'))
+  return [title,...lines].join('\n')
 }
 
 const hints = {
@@ -133,7 +142,8 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '', f
     const list = ALARMS.filter(item => (!pending || energy.alarmStatus[item.id] === '待处理')
       && (!scope || scope.id === item.deviceCode) && (!site || byId(DEVICES, item.deviceCode).siteId === site.id))
     return {
-      text: [`当前共 ${list.length} 条${pending ? '待处理' : ''}告警。`, ...list.map(item => alarmLine(energy, item))].join('\n'),
+      text: [`当前共 **${list.length} 条${pending ? '待处理' : ''}告警**。`,
+        ...list.map(item => '- ' + alarmLine(energy, item).replace('\n', '\n  '))].join('\n\n'),
       followups: list.map(item => `排查 ${item.deviceCode} 的告警原因`)
     }
   }
@@ -229,10 +239,13 @@ export function answerQuestion(energy, text, boundDeviceId = '', agentId = '', f
     const first = device.history.at(-3)
     const last = device.history.at(-1)
     return reply([
+      '## ESS-02 储能柜过温排查',
       report,
-      `近三次历史采样中，柜温从 ${first.tempC}℃ 升至 ${last.tempC}℃，超过 40℃ 阈值。功率同期从 ${first.powerKw} kW 升至 ${last.powerKw} kW。`,
-      '负荷上升可能与升温有关，现有数据不足以确定根因。建议由工单负责人核对负荷和散热记录，按处置规范复核柜温并回写工单状态。'
-    ].join('\n'))
+      `近三次历史采样中，柜温从 ${first.tempC}℃ 升至 **${last.tempC}℃**，超过 40℃ 阈值。功率同期从 ${first.powerKw} kW 升至 **${last.powerKw} kW**。`,
+      '负荷上升可能与升温有关，现有数据不足以确定根因。',
+      '**处置建议**',
+      '1. 由工单负责人核对同一时段的负荷和散热记录。\n2. 按处置规范复核柜温并回写工单状态。'
+    ].join('\n\n'))
   }
   if (/告警|事件|工单|负责人/.test(text) || alarm) return reply(report)
   if (attr) return reply(`${id} 的${attr}为 ${attrs[attr]}。`)

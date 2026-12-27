@@ -6,8 +6,8 @@ import {knowledge} from './knowledge.js'
 import {preferences} from './preferences.js'
 import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,signalRows} from './energy'
 
-const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
-const emit = defineEmits(['send'])
+const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean,generating:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
+const emit = defineEmits(['send','stop'])
 const s = props.session
 const compact = computed(() => props.fixedDevice || props.projectMode)
 const draft = ref(null), pick = ref(null), box = ref(null), popup = ref(null)
@@ -118,7 +118,7 @@ function attach(e) {
   focus()
 }
 function send() {
-  if (!s.draft.trim() || preview.value) return
+  if (props.generating || !s.draft.trim() || preview.value) return
   close()
   emit('send',s.draft)
   focus()
@@ -197,7 +197,10 @@ defineExpose({fill, showPreview, onboard, focus})
       <span class="voice" title="语音转文字暂未接入">
         <button disabled aria-label="语音转文字暂未接入"><Icon name="mic" :size="21"/></button>
       </span>
-      <button data-send-draft class="send" :disabled="!s.draft.trim() || !!preview" aria-label="发送" title="发送（Enter），换行（Shift + Enter）" @click="send">
+      <button v-if="generating" class="send stop" aria-label="停止生成" title="停止生成" @click="emit('stop')">
+        <span aria-hidden="true"></span>
+      </button>
+      <button v-else data-send-draft class="send" :disabled="!s.draft.trim() || !!preview" aria-label="发送" title="发送（Enter），换行（Shift + Enter）" @click="send">
         <Icon name="up" :size="23"/>
       </button>
     </div>
@@ -310,6 +313,7 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .send:not(:disabled):hover {filter:brightness(1.1)}
 .tools .send:disabled {background:#b3bff7}
 .send svg {stroke-width:2.3}
+.tools .send.stop span {display:block; width:13px; height:13px; border-radius:3px; background:white}
 .context {gap:7px; flex-wrap:wrap; margin-bottom:11px; max-height:112px; overflow:auto}
 .context span {gap:6px; color:var(--accent); font-size:13px; padding:5px 8px; border-radius:8px; background:var(--wash); max-width:100%}
 .context button {gap:5px}

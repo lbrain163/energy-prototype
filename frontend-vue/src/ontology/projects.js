@@ -212,7 +212,7 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
   const { name: scope } = periods[selected]
   const { metrics, series, ranking, labels, prompts, before } = projectSnapshot(project, selected)
   const reply = (body, range = scope, remember = true) => ({
-    text: name + ' · ' + range + '\n' + body,
+    text: '## ' + name + ' · ' + range + '\n\n' + body,
     followups: prompts.filter(prompt => prompt !== question),
     contextQuestion: remember ? (topic.startsWith(name) ? topic : name + ' ' + topic) : ''
   })
@@ -237,7 +237,7 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
     const region = point?.name || area?.name
     const list = alerts.filter(item => !region || item.area === region)
     return current((region || '全项目') + '有 ' + list.length + ' 条告警。' +
-      list.map(item => '\n' + item.area + ' · ' + item.title + '，' + item.detail).join(''))
+      list.map(item => '\n- ' + item.area + ' · ' + item.title + '，' + item.detail).join(''))
   }
   if (!point && Object.values(nodeNames).some(pattern => pattern.test(text))) return unsupported()
   if (/在线|离线|设备数量|多少台设备|设备状态/.test(text)) {
@@ -281,7 +281,7 @@ export function projectAnswer(project, period, question, previousQuestion = '') 
     if (area) return reply(describe(area))
     if (/最[高多大]|第一/.test(text)) return reply('排名第一的是' + ranking[0].name + '。' + describe(ranking[0]))
     if (/最[低少小]/.test(text)) return reply(describe(ranking.at(-1)))
-    return reply(ranking.map(describe).join('\n'))
+    return reply(ranking.map(row => '- ' + describe(row)).join('\n'))
   }
 
   if (!cost && !energy && !breakdown && !/概况|趋势|对比|环比|变化/.test(text)) return unsupported()

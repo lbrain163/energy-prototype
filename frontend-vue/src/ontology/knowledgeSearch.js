@@ -12,12 +12,12 @@ function termsOf(question) {
   return [...terms].slice(0,48)
 }
 
-function excerpt(text, terms) {
-  if (text.length <= 240) return text
+function excerpt(text, terms, limit = 240) {
+  if (text.length <= limit) return text
   const lower = text.toLowerCase()
   const position = Math.min(...terms.map(t => lower.indexOf(t)).filter(i => i>=0))
   const start = Number.isFinite(position) ? Math.max(position-60,0) : 0
-  return (start ? '…' : '') + text.slice(start,start+240) + (start+240 < text.length ? '…' : '')
+  return (start ? '…' : '') + text.slice(start,start+limit) + (start+limit < text.length ? '…' : '')
 }
 
 export function askKnowledge(question, docs) {
@@ -50,6 +50,12 @@ export function askKnowledge(question, docs) {
       : '在所选资料中未找到对应原文。请换用设备编码、项目名称或业务关键词检索。'
     return {text, sources, followups}
   }
-  const text = sources.map((doc,i) => '[' + (i+1) + '] ' + excerpt(doc.text,terms)).join('\n\n')
+  const text = sources.map((doc,i) => {
+    // 引用序号不能挤占 Markdown 块的行首，较短的笔记应保留完整表格和代码围栏。
+    const structured = /\.(md|markdown)$/i.test(doc.filename || doc.name) ||
+      /^\s*(?:#{1,6} |[-*+] |\d+\. |>|\||```|~~~)/.test(doc.text)
+    const part = excerpt(doc.text,terms,structured ? 2400 : 240)
+    return structured ? part+'\n\n来源 ['+(i+1)+']' : '['+(i+1)+'] '+part
+  }).join('\n\n')
   return {text, sources, followups}
 }
