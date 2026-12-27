@@ -1,9 +1,11 @@
 <script setup>
+import {integrated} from './openPlatform.js'
 import Icon from './Icon.vue'
 import { preferences } from './preferences.js'
 
 const emit = defineEmits(['select'])
 const items = [
+  { id:'mode', name:'问答模式', icon:'chat' },
   { id:'memory', name:'会话记忆', icon:'network', list:'memories' },
   { id:'prompts', name:'提示词库', icon:'book', list:'prompts' }
 ]
@@ -18,7 +20,7 @@ function choose(id) {
     <button v-for="item in items" :key="item.id" :aria-label="item.name"
       :aria-current="preferences.section === item.id ? 'page' : undefined" @click="choose(item.id)">
       <Icon :name="item.icon" :size="18"/>{{ item.name }}
-      <span>{{ preferences[item.list].length }}</span>
+      <span>{{ item.list ? preferences[item.list].length : integrated ? '集成' : '模拟' }}</span>
     </button>
     <p><Icon name="user" :size="15"/>演示用户 · 仅本机保存</p>
   </nav>

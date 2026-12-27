@@ -1,6 +1,7 @@
 <script setup>
 import Icon from './Icon.vue'
-import { knowledge, categories } from './knowledge.js'
+import { knowledge, categories } from './librarySource.js'
+import {integrated} from './openPlatform.js'
 
 const props = defineProps({view:Object})
 const emit = defineEmits(['select'])
@@ -21,13 +22,13 @@ function choose(tab, category = '') {
     <button :aria-current="view.tab==='uploads'" @click="choose('uploads')">
       <Icon name="upload"/>我的上传<small>{{ knowledge.docs.filter(d=>d.uploaded).length }}</small>
     </button>
-    <h3>本体分类</h3>
+    <h3>{{ integrated?'知识空间':'本体分类' }}</h3>
     <button v-for="item in categories" :key="item.id" :aria-current="view.category===item.id"
       :title="item.description" @click="choose('overview', item.id)">
       <Icon :name="item.icon" :size="17"/>{{ item.name }}
       <small>{{ knowledge.docs.filter(d=>d.category===item.id).length }}</small>
     </button>
-    <p><Icon name="network" :size="16"/>本体平台 · 模拟关联</p>
+    <p><Icon name="network" :size="16"/>本体平台 · {{ integrated?'集成问答':'模拟关联' }}</p>
   </nav>
 </template>
 

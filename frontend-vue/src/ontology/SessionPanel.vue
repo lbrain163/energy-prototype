@@ -1,5 +1,6 @@
 <script setup>
 import {computed, nextTick, ref, watch} from 'vue'
+import {integrated} from './openPlatform.js'
 import Icon from './Icon.vue'
 import {exampleGroups,sessionKeywords} from './sessionExamples.js'
 
@@ -35,7 +36,7 @@ watch(()=>[props.active.id,props.active.example,term.value],async ()=>{
 <template>
   <div ref="panel" class="session-list">
     <section v-if="personal.length">
-      <h3>本次会话</h3>
+      <h3>{{ integrated?'工作会话与历史':'本次会话' }}</h3>
       <button v-for="s in personal" :key="s.id" :data-session="s.id" :title="s.name"
         :aria-current="active.id===s.id" @click="emit('select',s)">
         <Icon :name="s.messages.length ? 'chat' : 'edit'" :size="17"/><span>{{ s.name }}</span>

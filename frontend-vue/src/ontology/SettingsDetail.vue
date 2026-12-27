@@ -1,9 +1,10 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import ModeSettings from './ModeSettings.vue'
 import Icon from './Icon.vue'
 import { preferences as prefs, preferenceId, updatePreferences } from './preferences.js'
 
-const emit = defineEmits(['use'])
+const emit = defineEmits(['use','ask'])
 const memory = computed(() => prefs.section === 'memory')
 const kind = computed(() => memory.value ? '记忆' : '提示词')
 const list = computed(() => memory.value ? 'memories' : 'prompts')
@@ -85,7 +86,8 @@ function submit() {
 </script>
 
 <template>
-  <section class="settings-detail">
+  <section class="settings-detail" v-if="prefs.section==='mode'"><ModeSettings @ask="emit('ask',$event)"/></section>
+  <section v-else class="settings-detail">
     <div class="settings-page">
       <header>
         <div>

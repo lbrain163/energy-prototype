@@ -7,7 +7,7 @@ import WorkbenchWidgets from './WorkbenchWidgets.vue'
 import WorkbenchEditor from './WorkbenchEditor.vue'
 import { activeBoard, desk, openDesk, templateFor, templates } from './workbench.js'
 import { boardAnswer, boardPrompts } from './workbenchAnswers.js'
-import { periods } from './workbenchStats.js'
+import { periods,boardStats } from './workbenchStats.js'
 
 const props = defineProps({energy:Object,getSession:Function})
 const emit = defineEmits(['project','device','ops','remove'])
@@ -31,6 +31,7 @@ const session = computed(()=>activeBoard.value && props.getSession(activeBoard.v
 const context = computed(()=>({
   name:title.value, range:range.value, prompts:boardPrompts(activeBoard.value),
   scope:activeBoard.value.kind==='alarm' ? '当前状态' : periods[session.value.period],
+  metrics:boardStats(activeBoard.value,session.value.period,props.energy).metrics,
   answer:(text,previous)=>boardAnswer(activeBoard.value,session.value.period,props.energy,text,previous)
 }))
 watch(() => desk.view, () => {

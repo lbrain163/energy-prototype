@@ -1,0 +1,102 @@
+import {computed,inject} from 'vue'
+import {platform,streamAnswer} from './openPlatform.js'
+import {DEVICES,signalRows} from './energy.js'
+
+const divider='\n\n【能源管家关联资料，仅供参考】\n'
+export const displayQuestion=text=>text.split(divider)[0]
+
+function snapshot(props,session) {
+  const lines=[]
+  const device=props.device || DEVICES.find(d=>d.id===session.deviceId)
+  if (device) {
+    const rows=signalRows(props.energy,device.id)
+    lines.push('演示设备 '+device.name+' '+device.id, ...rows.map(r=>[r.name,r.display,r.range].filter(Boolean).join(' ')))
+  }
+  if (props.alarm) {
+    const a=props.alarm
+    lines.push(['演示告警',a.id,a.name,a.variable,props.energy.alarmStatus[a.id]].filter(Boolean).join(' '))
+  }
+  const view=props.project || props.workbench
+  if (view) {
+    lines.push(['演示数据',view.name,view.range,view.scope].filter(Boolean).join(' '),
+      ...view.metrics.map(m=>[m.label,m.value,m.unit,m.note].filter(x=>x!=null).join(' ')))
+  }
+  if (props.library) lines.push('知识范围 '+props.library.name)
+  return lines
+}
+
+export function useLiveChat(props,session,progress) {
+  const register=inject('registerConversation',()=>{})
+  const selected=computed(()=>{
+    const agents=platform.agents
+    if (session.agent) return agents.find(a=>a.id===session.agent.id)
+    if (session.remoteId) return null
+    const preferred=props.device ? /诊断|运维/ : /知识问答|通用问答/
+    return agents.find(a=>preferred.test(a.name)) || agents[0]
+  })
+  async function send(question) {
+    const agent=selected.value
+    if (!agent) throw new Error(platform.error || '暂无可用的智能体，请在设置中刷新或重新选择。')
+    const refs=session.references.slice()
+    if (props.library?.bound && !refs.some(d=>d.id===props.library.bound.id)) refs.push(props.library.bound)
+    if (props.library && !refs.length) {
+      const available=props.library.docs.filter(d=>d.searchable)
+      const relevant=available.filter(d=>question.includes(d.name))
+      refs.push(...(relevant.length?relevant:available).slice(0,3))
+    }
+    if (refs.some(d=>!platform.docs.some(item=>item.id===d.id && item.searchable))) {
+      throw new Error('资料已不可用，请移除后重选。')
+    }
+    const context=snapshot(props,session)
+    for (const doc of refs) context.push('《'+doc.name+'》'+doc.text.slice(0,1200))
+    const files=[...session.files]
+    const control=new AbortController()
+    const playback={live:true,active:true,cancel:()=>control.abort()}
+    session.agent=agent
+    session.messages.push({question,answer:{text:''},playback,live:true,agent:agent.name,model:agent.model || '平台模型',
+      attachments:files.map(f=>f.name),references:refs})
+    if (session.messages.length===1) session.name=question.slice(0,36)
+    const item=session.messages.at(-1)
+    session.draft=''
+    session.references=[]
+    session.files=[]
+    progress()
+    try {
+      for (const file of files) {
+        const text=(await file.slice(0,4800).text()).slice(0,1200)
+        if (text.includes('\0') || !text.trim()) throw new Error('附件无法读取，请选择 UTF-8 文本。')
+        context.push('附件《'+file.name+'》节选\n'+text)
+      }
+      const prompt=question+(context.length ? divider+context.join('\n') : '')
+      if (prompt.length>8000) throw new Error('问题和资料合计超过 8000 字，请精简后重试。')
+      if (control.signal.aborted) return
+      await streamAnswer(agent.id,prompt,session.remoteId,control.signal,(type,data)=>{
+        if (data.sessionId && !session.remoteId) {
+          session.remoteId=data.sessionId
+          register(session)
+        }
+        if (type==='delta') item.answer.text+=data.content || ''
+        if (type==='end' && data.content) item.answer.text=data.content
+        progress()
+      })
+      if (!item.answer.text.trim()) throw new Error('本次没有返回回答正文。')
+      if (refs.length || props.library) {
+        const category=props.library?.category || refs[0]?.category || 'all'
+        const date=new Date()
+        platform.activity.push({date:[date.getFullYear(),date.getMonth()+1,date.getDate()].map(v=>String(v).padStart(2,'0')).join('-'),
+          refs:refs.length,chats:1,category})
+        for (const ref of refs) {
+          const entry=platform.docs.find(d=>d.id===ref.id)
+          if (entry) entry.refs++
+        }
+      }
+    } catch (e) {
+      item.warning=e.message
+    } finally {
+      if (control.signal.aborted) item.warning='已停止接收回答'
+      item.playback=null
+      progress()
+    }
+  }
+  return {selected,send}
+}

@@ -12,7 +12,7 @@ const periods = {day:'今日', month:'本月', year:'本年'}
 const period = computed(() => props.session.period)
 const snapshot = computed(() => projectSnapshot(props.project, period.value))
 const context = computed(() => ({
-  name:props.project.name, scope:periods[period.value], prompts:snapshot.value.prompts,
+  name:props.project.name, scope:periods[period.value],metrics:snapshot.value.metrics, prompts:snapshot.value.prompts,
   answer:question => projectAnswer(props.project,period.value,question,props.session.messages.at(-1)?.answer.contextQuestion)
 }))
 const icons = { '用电量':'bolt', '用水量':'water', '天然气用量':'gas', '用电负荷':'activity', '用电费用':'cost', '光伏发电量':'solar', '空调用电量':'ac',

@@ -5,14 +5,15 @@ import Chat from './Chat.vue'
 import KnowledgeInsights from './KnowledgeInsights.vue'
 import KnowledgeFiles from './KnowledgeFiles.vue'
 import KnowledgeDialog from './KnowledgeDialog.vue'
-import { knowledge, categories, downloadDocument } from './knowledge.js'
+import { knowledge, categories, downloadDocument } from './librarySource.js'
+import {integrated,platform,connect} from './openPlatform.js'
 
 const props = defineProps({view:Object, energy:Object, getSession:Function})
 const view = props.view
-const category = computed(()=>categories.find(item=>item.id===view.category))
+const category = computed(()=>categories.value.find(item=>item.id===view.category))
 const title = computed(()=>category.value?.name || (view.tab==='uploads' ? '我的上传' : '本体知识库'))
 const overview = computed(()=>view.tab==='overview')
-const docs = computed(()=>knowledge.docs.filter(doc=>
+const docs = computed(()=>knowledge.value.docs.filter(doc=>
   (!view.category || doc.category===view.category) && (view.tab!=='uploads' || doc.uploaded))
   .sort((a,b)=>(b.created||0)-(a.created||0) || b.updated.localeCompare(a.updated)))
 const drawer = ref(false)
@@ -31,7 +32,7 @@ const scope = computed(()=>{
     name:bound.value?.name || title.value,
     category:bound.value?.category || view.category,
     scope:bound.value ? '单份文件' : indexed.length+' 份可检索',
-    docs:list, prompts
+    docs:list, prompts,bound:bound.value
   }
 })
 function ask(doc=null) {
@@ -48,7 +49,7 @@ function uploaded(count, id) {
   view.tab='files'
   view.category=id
   main.value.scrollTop=0
-  nextTick(()=>notice.value='已在本机保存 '+count+' 份文件，可在「我的上传」中查看。')
+  nextTick(()=>notice.value=(integrated.value?'已上传至平台 ':'已在本机保存 ')+count+' 份文件，可在「我的上传」中查看。')
 }
 function removed(doc) {
   if (doc.id===bound.value?.id) { drawer.value=false; bound.value=null }
@@ -63,7 +64,7 @@ watch(()=>[view.category,view.tab],()=>{
 watch(()=>view.documentId, async id=>{
   if (!id) return
   await nextTick()
-  const doc = knowledge.docs.find(item=>item.id===id)
+  const doc = knowledge.value.docs.find(item=>item.id===id)
   if (doc) modal.value?.show(doc)
   view.documentId=''
 }, {immediate:true})
@@ -75,20 +76,22 @@ watch(()=>view.documentId, async id=>{
       <div class="content">
         <header class="library-head">
           <div>
-            <h1>{{ title }} <small>本体平台 · 模拟</small></h1>
-            <p v-if="category">关联本体 · {{ category.entity }}　{{ category.description }}</p>
+            <h1>{{ title }} <small>本体平台 · {{ integrated?'集成':'模拟' }}</small></h1>
+            <p v-if="integrated">展示平台可访问资料与我的上传，引用和问答统计仅计本次访问。</p>
+            <p v-else-if="category">关联本体 · {{ category.entity }}　{{ category.description }}</p>
             <p v-else-if="view.tab==='uploads'">文件仅保存在当前浏览器中，可在对话中引用文本资料。</p>
           </div>
           <div class="tools">
-            <button @click="modal.show(null,view.category)"><Icon name="upload" :size="16"/>上传文件</button>
-            <button class="primary" @click="ask()"><Icon name="chat" :size="17"/>知识问答</button>
+            <button v-if="integrated" :disabled="platform.busy" @click="connect">{{ platform.busy?'同步中…':'刷新' }}</button>
+            <button :disabled="integrated && (!categories.length || platform.busy)" @click="modal.show(null,view.category)"><Icon name="upload" :size="16"/>上传文件</button>
+            <button class="primary" :disabled="integrated && !docs.some(d=>d.searchable)" @click="ask()"><Icon name="chat" :size="17"/>知识问答</button>
           </div>
         </header>
-        <div v-if="knowledge.error" role="alert">{{ knowledge.error }}</div>
+        <div v-if="knowledge.error || knowledge.libraryError" role="alert">{{ knowledge.error || knowledge.libraryError }}</div>
         <div v-if="notice" role="status">{{ notice }}<button aria-label="关闭提示" @click="notice=''"><Icon name="close" :size="16"/></button></div>
-        <KnowledgeInsights v-if="overview" :docs="docs" :category="view.category" @preview="modal.show($event)"/>
+        <KnowledgeInsights v-if="overview && (!integrated || categories.length)" :docs="docs" :category="view.category" @preview="modal.show($event)"/>
         <button v-if="view.tab==='files'" class="back" @click="view.tab='overview'"><Icon name="chart" :size="16"/>返回数据看板</button>
-        <KnowledgeFiles :key="view.tab+view.category+docs.length" :docs="docs" :overview="overview"
+        <KnowledgeFiles :key="view.tab+view.category+docs.length" :docs="docs" :overview="overview" :space-id="view.category"
           @all="view.tab='files'" @ask="ask" @download="download" @preview="modal.show($event)"/>
       </div>
     </div>

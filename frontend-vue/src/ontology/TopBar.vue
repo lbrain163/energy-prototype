@@ -3,12 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import { sessionKeywords } from './sessionExamples.js'
-import { knowledge } from './knowledge.js'
+import { knowledge } from './librarySource.js'
+import {integrated,platform} from './openPlatform.js'
 import { projectList } from './projects.js'
 import { ALARMS, DEVICES, SITES, WORK_ORDERS } from './energy'
 
 const props = defineProps({ energy: Object, sessions: Array })
-const emit = defineEmits(['session', 'project', 'device', 'ops', 'library'])
+const emit = defineEmits(['session', 'project', 'device', 'ops', 'library', 'agent'])
 const router = useRouter()
 const logo = '../shared/logo.svg'
 const menu = ref('')
@@ -26,7 +27,8 @@ const results = computed(() => {
     DEVICES.map(d => ({ icon:'devices', type:'设备', title:d.name, id:d.id, more:SITES.find(s => s.id === d.siteId)?.name })),
     ALARMS.map(a => ({ icon:'bell', type:'告警', title:a.name, id:a.id, section:'events', more:[a.deviceCode, a.variable, props.energy.alarmStatus[a.id]].join(' ') })),
     WORK_ORDERS.map(o => ({ icon:'orders', type:'工单', title:o.name, id:o.id, section:'orders', more:[o.assignee, o.alarmId, props.energy.orderStatus[o.id]].join(' ') })),
-    knowledge.docs.map(doc => ({icon:'knowledge',type:'知识文件',id:doc.id,title:doc.name,doc}))
+    integrated.value ? platform.agents.map(agent=>({icon:'bot',type:'智能体',id:String(agent.id),title:agent.name,more:agent.info,agent})) : [],
+    knowledge.value.docs.map(doc => ({icon:'knowledge',type:'知识文件',id:doc.id,title:doc.name,doc}))
   ]
   if (!term) return groups.flatMap(group => group.slice(0, 2))
   const rank = item => {
@@ -58,7 +60,8 @@ function toggle(name) {
 function choose(item) {
   if (!item) return
   close()
-  if (item.session) emit('session', item.session)
+  if (item.agent) emit('agent',item.agent)
+  else if (item.session) emit('session', item.session)
   else if (item.project) emit('project',item.project)
   else if (item.doc) emit('library',item.doc)
   else if (item.section) emit('ops', item.section, item.id)

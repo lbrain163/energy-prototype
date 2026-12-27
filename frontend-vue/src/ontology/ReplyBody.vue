@@ -11,7 +11,7 @@ const Preview = () => body.value.render(props.playback?.visible,props.playback?.
 let timer
 function advance() {
   const playback = props.playback
-  if (!playback?.active) return
+  if (!playback?.active || playback.live) return
   const size = body.value.length
   const duration = Math.min(8000,Math.max(550,size*22))
   const visible = Math.ceil(size * (performance.now()-playback.started) / duration)

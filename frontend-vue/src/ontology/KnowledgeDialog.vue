@@ -1,13 +1,14 @@
 <script setup>
 import { ref, computed } from 'vue'
 import Icon from './Icon.vue'
-import { categories, removeDocument, uploadDocument, downloadDocument } from './knowledge.js'
+import { categories, removeDocument, uploadDocument, downloadDocument } from './librarySource.js'
+import {integrated} from './openPlatform.js'
 
 const emit = defineEmits(['ask','uploaded','removed'])
 const dialog = ref(null)
 const doc = ref(null)
 const category = ref('')
-const selected = computed(()=>categories.find(item=>item.id===category.value))
+const selected = computed(()=>categories.value.find(item=>item.id===category.value))
 const files = ref([])
 const busy = ref(false)
 const confirming = ref(false)
@@ -21,7 +22,7 @@ function show(item,id) {
   confirming.value = false
   files.value = []
   errors.value = []
-  category.value = item?.category || id || categories[0].id
+  category.value = item?.category || id || categories.value[0]?.id
   if (chooser.value) chooser.value.value = ''
   dialog.value.showModal()
 }
@@ -69,11 +70,14 @@ defineExpose({show})
       </header>
       <template v-if="doc">
         <h3>{{ doc.filename }}</h3>
-        <p v-if="confirming">确认从当前浏览器的知识库中移除这份文件？已发送的会话仍保留历史回答。</p>
+        <p v-if="confirming && integrated">确认从平台移除自己上传的这份文件？</p>
+        <p v-else-if="confirming">确认从当前浏览器的知识库中移除这份文件？已发送的会话仍保留历史回答。</p>
         <template v-else>
-          <p>{{ selected.name }} · {{ selected.entity }} · {{ bytes(doc.size) }} · {{ doc.updated }}</p>
-          <pre v-if="doc.searchable">{{ doc.text.slice(0,12000) }}{{ doc.text.length>12000 ? '\n… 更多内容请下载原件' : '' }}</pre>
+          <p>{{ selected?.name }} · {{ selected?.entity }} · {{ doc.size ? bytes(doc.size) : '无原件' }} · {{ doc.updated }}</p>
+          <pre v-if="doc.searchable || (integrated && doc.text)">{{ doc.text.slice(0,12000) }}{{ doc.text.length>12000 ? '\n… 更多内容请下载原件' : '' }}</pre>
+          <p v-else-if="integrated">暂无可检索内容。</p>
           <p v-else>仅保存原件，暂不支持此格式的全文检索和问答。</p>
+          <p v-if="integrated && doc.uploaded">私人附件已保存，未进入公共检索。</p>
           <p v-if="doc.truncated">问答仅检索文件开头的 1 MiB 文本。</p>
         </template>
       </template>
@@ -86,7 +90,7 @@ defineExpose({show})
         <input hidden ref="chooser" type="file" multiple @change="select($event.target.files);$event.target.value=''">
         <button class="dropzone" :disabled="busy" @click="chooser.click()" @dragover.prevent @drop.prevent="select($event.dataTransfer.files)">
           <Icon name="upload" :size="27"/>{{ files.length ? '重新选择文件' : '点击选择或拖入文件' }}
-          <small>可一次添加多份附件，仅保存在此浏览器</small>
+          <small>{{ integrated ? '上传到本体平台，仅当前浏览器可以管理' : '可一次添加多份附件，仅保存在此浏览器' }}</small>
         </button>
         <ul v-if="files.length">
           <li v-for="(file,i) in files" :key="i">
@@ -94,13 +98,14 @@ defineExpose({show})
             <button :disabled="busy" :aria-label="'取消上传 '+file.name" @click="files.splice(i,1)"><Icon name="close" :size="15"/></button>
           </li>
         </ul>
-        <p>TXT、Markdown、CSV、JSON 等文本支持本地问答，最多检索前 1 MiB。其他格式保留原件，支持下载。</p>
+        <p v-if="integrated">支持 TXT、MD、CSV、PDF、DOCX、XLSX、PPTX，每份不超过 5 MB。私人上传仅供保存和下载，未经审核不会用于问答。</p>
+        <p v-else>TXT、Markdown、CSV、JSON 等文本支持本地问答，最多检索前 1 MiB。其他格式保留原件，支持下载。</p>
       </template>
       <p v-for="(error,i) in errors" :key="i" role="alert">{{ error }}</p>
       <footer>
         <template v-if="doc && !confirming">
           <button v-if="doc.uploaded" class="remove" @click="confirming=true">移除文件</button>
-          <button @click="download"><Icon name="download" :size="16"/>下载原件</button>
+          <button v-if="!integrated || doc.hasOriginal" @click="download"><Icon name="download" :size="16"/>下载原件</button>
           <button v-if="doc.searchable" class="primary" @click="dialog.close();emit('ask',doc)">文件问答</button>
         </template>
         <template v-else>

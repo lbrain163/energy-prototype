@@ -1,6 +1,8 @@
 <script setup>
-import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
+import {provide,computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import {integrated,platform,connect,messagesFor} from './openPlatform.js'
+import {displayQuestion} from './liveChat.js'
 import Icon from './Icon.vue'
 import TopBar from './TopBar.vue'
 import Chat from './Chat.vue'
@@ -42,8 +44,15 @@ const collapsed = ref(compact.matches)
 const device = ref('ESS-02')
 const opsSelection = ref({ section:'events', query:'' })
 const library = reactive({ category:'', tab:'overview', documentId:'' })
-const boardSessions = reactive({})
+const caches = reactive({mock:{},live:{}})
+const current = computed(()=>integrated.value ? caches.live : caches.mock)
+function cache(group,init=()=>({})) {
+  current.value[group] ??= init()
+  return current.value[group]
+}
+
 function boardSession(item) {
+  const boardSessions=cache("boards")
   // 每个工作台独立保存当前页的草稿和会话，切换关联范围时重新开始。
   const scope = item.scope.join('|')
   if (boardSessions[item.id]?.scope !== scope) {
@@ -51,8 +60,8 @@ function boardSession(item) {
   }
   return boardSessions[item.id]
 }
-const librarySessions = reactive({})
 function librarySession(key) {
+  const librarySessions=cache("libraries")
   librarySessions[key] ??= newSession()
   return librarySessions[key]
 }
@@ -70,12 +79,12 @@ let sequence = 0
 
 function newSession(scenario, deviceId = '') {
   return {
-    id:deviceId || ++sequence, name:scenario?.name || '新会话', draft:'', model:models[0], agent:null,
+    id:(!integrated.value && deviceId) || ++sequence, name:scenario?.name || '新会话', draft:'', model:models[0], agent:null,
     deviceId:scenario?.deviceId || deviceId, files:[], references:[], messages:[], example:!!scenario, scenario
   }
 }
 
-const sessions = ref([newSession(), ...examples.map(scene=>newSession(scene))])
+const sessions = computed(()=>cache('sessions',()=>[newSession(),...(integrated.value ? [] : examples.map(scene=>newSession(scene)))]))
 // 用户追问时保留当前会话和草稿状态，同时把未修改的示例放回原位。
 function continueExample(session) {
   const index = sessions.value.indexOf(session)
@@ -86,11 +95,9 @@ function continueExample(session) {
   sessions.value.unshift(session)
 }
 // 设备页签的草稿、消息和附件按设备隔离，切换设备或页面后仍可继续。
-const deviceSessions = ref(Object.fromEntries(DEVICES.map(({id}) => [id, newSession(null, id)])))
+const deviceSessions = computed(()=>cache('devices',()=>Object.fromEntries(DEVICES.map(({id})=>[id,newSession(null,id)]))))
 const project = ref(projectList[0])
-const projectSessions = reactive(Object.fromEntries(projectList.map(({id}) =>
-  [id, { ...newSession(), period:'day' }]
-)))
+const projectSessions = computed(()=>cache('projects',()=>Object.fromEntries(projectList.map(({id})=>[id,{...newSession(),period:'day'}]))))
 // 直达链接仅记录页面、模板和项目标识，不包含用户问答或个人资料。
 const linkedViews = ['workbench','knowledge','settings']
 watch(() => [route.query.project, route.query.view, route.query.preview], ([id, view, preview]) => {
@@ -113,10 +120,13 @@ function selectProject(item) {
   project.value = item
   navigate('projects')
 }
-const active = ref(sessions.value[0])
+const active = computed({
+  get:()=>current.value.active || sessions.value[0],
+  set:session=>current.value.active=session
+})
 function openExample(scene) {
   if (scene.project) {
-    projectSessions[scene.project].period = scene.period
+    projectSessions.value[scene.project].period = scene.period
     return selectProject(projectList.find(p=>p.id===scene.project))
   }
   if (scene.board) {
@@ -148,7 +158,16 @@ function toggleSessionSearch() {
   if (searching.value) nextTick(() => sessionSearch.value?.focus())
 }
 function selectSession(session) {
-  loadExample(session,energy)
+  if (session.unloaded && !session.loading) {
+    session.loading=true
+    session.problem=''
+    messagesFor(session.remoteId).then(rows=>{
+      session.messages=rows.map(row=>({question:displayQuestion(row.question),answer:{text:row.answer || ''},warning:row.answer?'':'该轮没有完整回答',
+        model:session.agent?.model,agent:session.agent?.name,live:true}))
+      session.unloaded=false
+    }).catch(e=>session.problem=e.message).finally(()=>session.loading=false)
+  }
+  if (session.example) loadExample(session,energy)
   searching.value = false
   sessionQuery.value = ''
   active.value = session
@@ -157,6 +176,10 @@ function selectSession(session) {
 function addSession() {
   sessions.value.unshift(newSession())
   selectSession(sessions.value[0])
+}
+function askAgent(agent) {
+  addSession()
+  active.value.agent=agent
 }
 function usePrompt(text) {
   addSession()
@@ -172,15 +195,44 @@ function selectOps(key, query = '') {
   navigate('ops')
 }
 // 同一告警从工单或规则打开时可以继续问答，不改动设备会话或首页草稿。
-const opsSessions = reactive({})
 function getOpsSession(key, deviceId, draft) {
+  const opsSessions=cache('ops')
   if (!opsSessions[key]) opsSessions[key] = { ...newSession(null, deviceId), draft }
   return opsSessions[key]
 }
+watch(integrated,live=>{
+  caches.live={}
+  Object.assign(library,{category:'',tab:'overview',documentId:''})
+  sessionQuery.value=''
+  searching.value=false
+  if (live) connect()
+  else initKnowledge()
+})
+watch(()=>platform.history,rows=>{
+  if (!integrated.value) return
+  const local=sessions.value.filter(s=>!s.unloaded)
+  const ids=new Set(local.map(s=>s.remoteId))
+  for (const row of rows) {
+    if (ids.has(row.id)) continue
+    const agent=platform.agents.find(a=>a.id===row.agentId)
+    local.push({...newSession(),name:displayQuestion(row.title || '') || agent?.name || '平台会话',
+      remoteId:row.id,agent,unloaded:true})
+  }
+  current.value.sessions=local
+})
+provide('registerConversation',session=>{
+  if (!integrated.value || !session.remoteId) return
+  if (!current.value.active) active.value=sessions.value[0]
+  current.value.sessions=[session,...sessions.value.filter(s=>s.remoteId!==session.remoteId)]
+  if (!platform.history.some(h=>h.id===session.remoteId)) {
+    platform.history.unshift({id:session.remoteId,agentId:session.agent.id,title:session.name})
+  }
+})
 function resize() { collapsed.value = compact.matches }
 let timer
 onMounted(() => {
-  initKnowledge()
+  if (integrated.value) connect()
+  else initKnowledge()
   timer = window.setInterval(() => tick(energy), 2000)
   compact.addEventListener('change', resize)
 })
@@ -192,7 +244,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="energy-ai" :class="{collapsed}">
-    <TopBar :energy="energy" :sessions="sessions" @session="selectSession" @project="selectProject" @device="selectDevice" @ops="selectOps" @library="openLibrary"/>
+    <TopBar :energy="energy" :sessions="sessions" @session="selectSession" @project="selectProject" @device="selectDevice" @ops="selectOps" @library="openLibrary" @agent="askAgent"/>
     <nav class="ai-rail" aria-label="智能平台">
       <button v-for="item in pages" :key="item.id" :data-go="item.id"
               :aria-current="page.id === item.id ? 'page' : undefined" @click="navigate(item.id,true)">
@@ -217,6 +269,10 @@ onBeforeUnmount(() => {
         <template v-if="page.id==='chat'">
           <input v-if="searching" ref="sessionSearch" v-model="sessionQuery" class="ai-find-session"
                  placeholder="搜索会话" aria-label="搜索会话" @keydown.esc="sessionQuery='';searching=false">
+          <div v-if="integrated" class="remote-state">
+            <span>{{ platform.busy ? '正在同步…' : platform.error || platform.historyError || '平台会话 · 当前浏览器' }}</span>
+            <button :disabled="platform.busy" @click="connect">刷新</button>
+          </div>
           <SessionPanel :sessions="sessions" :active="active" :query="sessionQuery" @select="selectSession"/>
         </template>
         <ProjectPanel v-else-if="page.id==='projects'" :current="project.id" @select="selectProject"/>
@@ -231,16 +287,20 @@ onBeforeUnmount(() => {
       <button v-if="collapsed" class="ai-expand" :aria-label="'展开'+page.pane" title="展开侧栏" @click="collapsed=false">
         <Icon name="panel" :size="19"/>
       </button>
-      <Chat v-if="page.id==='chat'" :key="active.id" :energy="energy" :session="active"
+      <div v-if="page.id==='chat' && active.unloaded" class="remote-state">
+        {{ active.loading ? '正在读取平台会话…' : active.problem }}
+        <button v-if="!active.loading" @click="selectSession(active)">重新加载</button>
+      </div>
+      <Chat v-else-if="page.id==='chat'" :key="active.id" :energy="energy" :session="active"
             @continue-example="continueExample" @open-example="openExample" @device="selectDevice" @ops="selectOps('events',$event)"/>
       <div v-else :key="page.id" class="ai-details" :class="{ 'device-view':page.id === 'devices', 'project-view':page.id === 'projects' }">
         <ProjectDetail v-if="page.id==='projects'" :project="project" :energy="energy" :session="projectSessions[project.id]"/>
         <DeviceDetail v-else-if="page.id==='devices'" :key="device" :energy="energy" :device-id="device"
                       :session="deviceSessions[device]" @ops="selectOps('events',$event)"/>
         <WorkbenchDetail v-else-if="page.id==='workbench'" :energy="energy"
-                         :get-session="boardSession" @remove="delete boardSessions[$event]" @project="selectProject" @device="selectDevice" @ops="selectOps"/>
+                         :get-session="boardSession" @remove="delete cache('boards')[$event]" @project="selectProject" @device="selectDevice" @ops="selectOps"/>
         <KnowledgeDetail v-else-if="page.id==='knowledge'" :view="library" :energy="energy" :get-session="librarySession"/>
-        <SettingsDetail v-else-if="page.id==='settings'" @use="usePrompt"/>
+        <SettingsDetail v-else-if="page.id==='settings'" @use="usePrompt" @ask="askAgent"/>
         <OpsDetail v-else :energy="energy" :selection="opsSelection" @update:query="opsSelection.query=$event" @select="selectOps"
                    @device="selectDevice" :get-session="getOpsSession"/>
       </div>
@@ -249,6 +309,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
+.energy-ai .remote-state {display:flex;gap:10px;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;padding:12px;overflow-wrap:anywhere}
+.energy-ai .remote-state button {color:var(--accent);flex:none}
 .energy-ai {
   --accent:#5455e7; --line:#e6eaf2; --muted:#758198; --ink:#18243e; --wash:#eff0ff; --danger:#d51f35;
   --bar:66px; --rail:76px; --pane:248px;

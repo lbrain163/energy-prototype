@@ -1,20 +1,46 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import Icon from './Icon.vue'
-import { categories } from './knowledge.js'
+import { categories } from './librarySource.js'
+import {integrated,searchKnowledge} from './openPlatform.js'
 
-const props = defineProps({ docs:Array, overview:Boolean })
+const props = defineProps({ docs:Array, overview:Boolean,spaceId:String })
 const emit = defineEmits(['preview','download','ask','all'])
 const query = ref('')
 const page = ref(1)
 const size = computed(()=>props.overview ? 5 : 10)
+const hits=ref(null)
+const problem=ref('')
+const pending=ref(false)
+watch(query,(value,_,onCleanup)=>{
+  if (!integrated.value) return
+  const q=value.trim()
+  hits.value=null
+  problem.value=''
+  pending.value=!!q
+  if (!q) return
+  let stale=false
+  const timer=setTimeout(async()=>{
+    try {
+      const result=await searchKnowledge(q,props.spaceId)
+      if (!stale) hits.value=new Map(result.map(doc=>[doc.id,doc]))
+    } catch(e) {
+      if (!stale) problem.value=e.message
+    } finally {
+      if (!stale) pending.value=false
+    }
+  },300)
+  onCleanup(()=>{ stale=true; clearTimeout(timer) })
+})
 const filtered = computed(()=>{
   const key = query.value.toLowerCase().trim()
-  return props.docs.filter(d=>!key || [d.name,d.text,category(d).name,category(d).entity].join(' ').toLowerCase().includes(key))
+  return props.docs.filter(d=>!key || hits.value?.has(d.id) ||
+    [d.name,d.text,category(d)?.name,category(d)?.entity].join(' ').toLowerCase().includes(key))
+    .map(d=>hits.value?.has(d.id) ? {...d,text:hits.value.get(d.id).text} : d)
 })
 const count = computed(()=>Math.max(1,Math.ceil(filtered.value.length/size.value)))
 const rows = computed(()=>filtered.value.slice((page.value-1)*size.value,page.value*size.value))
-const category = doc=>categories.find(c=>c.id===doc.category)
+const category = doc=>categories.value.find(c=>c.id===doc.category)
 watch(query,()=>page.value=1)
 watch(count,()=>page.value=Math.min(page.value,count.value))
 </script>
@@ -24,25 +50,27 @@ watch(count,()=>page.value=Math.min(page.value,count.value))
     <header>
       <h2>{{ overview ? '最近更新' : '知识文件' }} <small>{{ filtered.length }}</small></h2>
       <label><Icon name="search" :size="16"/>
-        <input type="search" v-model="query" aria-label="检索知识文件" placeholder="搜索文件、内容或本体">
+        <input type="search" v-model="query" :maxlength="integrated?128:undefined" aria-label="检索知识文件" placeholder="搜索文件、内容或本体">
       </label>
       <button class="link" v-if="overview" @click="emit('all')">全部文件<Icon name="chevronRight" :size="14"/></button>
     </header>
-    <div class="row columns"><span>文件名称</span><span>本体分类</span><span>引用次数</span><span>更新日期</span><span>操作</span></div>
+    <div class="row columns"><span>文件名称</span><span>本体分类</span><span>{{ integrated?'状态':'引用次数' }}</span><span>更新日期</span><span>操作</span></div>
     <div v-for="doc in rows" :key="doc.id" class="row file" :data-doc="doc.id">
       <button class="name" :title="doc.filename" @click="emit('preview',doc)">
         <span class="symbol" :class="{local:doc.uploaded}"><Icon :name="doc.uploaded ? 'file':'book'" :size="17"/></span>
-        <span>{{ doc.name }}<small>{{ doc.searchable ? category(doc).entity : '仅附件 · 暂不可检索' }}</small></span>
+        <span>{{ doc.name }}<small>{{ doc.searchable ? category(doc)?.entity : '仅附件 · 暂不可检索' }}</small></span>
       </button>
-      <span class="category">{{ category(doc).name }}</span>
-      <span class="ref-count">{{ doc.refs }}</span>
+      <span class="category">{{ category(doc)?.name }}</span>
+      <span class="ref-count">{{ integrated ? doc.status : doc.refs }}</span>
       <time>{{ doc.updated }}</time>
       <div class="actions">
         <button v-if="doc.searchable" @click="emit('ask',doc)" :aria-label="'询问 '+doc.name" title="基于此文件提问"><Icon name="chat" :size="17"/>提问</button>
-        <button @click="emit('download',doc)" :aria-label="'下载 '+doc.name" title="下载文件"><Icon name="download" :size="17"/></button>
+        <button v-if="!integrated || doc.hasOriginal" @click="emit('download',doc)" :aria-label="'下载 '+doc.name" title="下载文件"><Icon name="download" :size="17"/></button>
       </div>
     </div>
-    <p v-if="!rows.length">{{ query ? '没有匹配的知识文件' : '暂无文件，可以从右上角上传。' }}</p>
+    <p v-if="pending">正在检索平台资料…</p>
+    <p v-else-if="problem" role="alert">{{ problem }}</p>
+    <p v-else-if="!rows.length">{{ query ? '没有匹配的知识文件' : '暂无文件，可以从右上角上传。' }}</p>
     <footer v-if="count>1 && (!overview || query)">
       <button aria-label="上一页" :disabled="page===1" @click="page--"><Icon name="chevronRight" :size="16"/></button>
       {{page}} / {{count}}

@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
-import { categories, knowledge } from './knowledge.js'
+import { categories, knowledge } from './librarySource.js'
+import {integrated} from './openPlatform.js'
 
 const props = defineProps({ docs:Array, category:String })
 const emit = defineEmits(['preview'])
@@ -11,7 +12,7 @@ const format = n => n.toLocaleString('zh-CN')
 const pad = n => String(n).padStart(2,'0')
 const sum = list => list.reduce((a,b) => a + b, 0)
 const popular = computed(() => [...props.docs].filter(doc => doc.refs > 0).sort((a,b)=>b.refs-a.refs).slice(0,5))
-const activity = computed(() => knowledge.activity.filter(row => !props.category || row.category === props.category))
+const activity = computed(() => knowledge.value.activity.filter(row => !props.category || row.category === props.category))
 
 // 历史示例按资料的初始引用量分配。用户实际触发的增量按本机日期归入对应分类。
 const history = computed(() => {
@@ -29,7 +30,7 @@ const history = computed(() => {
     }
   })
   // 总览与分类统一按分类分摊历史量，四舍五入累计值以保证整段合计不变。
-  categories.forEach((category,index) => {
+  categories.value.forEach((category,index) => {
     const refs = sum(props.docs.filter(doc=>doc.category===category.id).map(doc=>doc.baseRefs || 0))
     if (!refs) return
     const weights = daily.map((_,i)=>1.65 + .42*Math.cos(i*1.4+index*.25) + .52*Math.sin(i*.91+index*.16) + i/40)
@@ -52,7 +53,7 @@ const cards = computed(()=>{
   return [
     {label:'近'+days.value+'天引用', value:total('refs'), unit:'次', note:'今日 ' + format(last.refs) + ' 次', icon:'link',color:'#595be9'},
     {label:'近'+days.value+'天问答', value:total('chats'), unit:'次', note:'今日 ' + format(last.chats) + ' 次', icon:'chat',color:'#008f85'},
-    {label:'知识文件', value:props.docs.length, unit:'份', note:'本地上传 ' + props.docs.filter(d=>d.uploaded).length + ' 份',icon:'file',color:'#357be1'},
+    {label:'知识文件', value:props.docs.length, unit:'份', note:(integrated.value?'我的上传 ':'本地上传 ') + props.docs.filter(d=>d.uploaded).length + ' 份',icon:'file',color:'#357be1'},
     {label:'可检索文件', value:props.docs.filter(d=>d.searchable).length, unit:'份', note:props.category ? '已关联本体分类' : '覆盖 ' + new Set(props.docs.map(d=>d.category)).size + ' 类本体',icon:'network',color:'#bb711b'}
   ]
 })

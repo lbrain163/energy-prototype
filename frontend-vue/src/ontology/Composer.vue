@@ -2,15 +2,17 @@
 import {computed,nextTick,onBeforeUnmount,onMounted,ref,watch} from 'vue'
 import Icon from './Icon.vue'
 import {agents,models} from './catalog'
-import {knowledge} from './knowledge.js'
+import {knowledge} from './librarySource.js'
+import {integrated,platform} from './openPlatform.js'
 import {preferences} from './preferences.js'
 import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,signalRows} from './energy'
 
-const props = defineProps({session:Object,energy:Object,fixedDevice:Boolean,generating:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
+const props = defineProps({session:Object,energy:Object,platformAgent:Object,fixedDevice:Boolean,generating:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
 const emit = defineEmits(['send','stop'])
 const s = props.session
 const compact = computed(() => props.fixedDevice || props.projectMode)
 const draft = ref(null), pick = ref(null), box = ref(null), popup = ref(null)
+const attachWarning=ref('')
 const menu = ref(''), filter = ref(''), preview = ref(''), anchor = ref(null), position = ref({})
 const search = ref(null)
 const device = computed(() => DEVICES.find(d => d.id === s.deviceId))
@@ -19,13 +21,13 @@ const groups = computed(() => SITES.map(site => ({
   ...site, devices: DEVICES.filter(d => d.siteId===site.id && match([site.name,site.id,d.id,d.name].join(' ')))
     .map(d => ({ ...d, status:deviceStatus(props.energy,d) }))
 })).filter(site => site.devices.length))
-const availableAgents = computed(() => agents.filter(a => match(a.name + a.info)))
-const availableDocs = computed(() => (props.libraryDocs || knowledge.docs).filter(doc => doc.searchable && match(doc.name + doc.text)))
+const availableAgents = computed(() => (integrated.value ? platform.agents : agents).filter(a => match(a.name + a.info)))
+const availableDocs = computed(() => (props.libraryDocs || knowledge.value.docs).filter(doc => doc.searchable && match(doc.name + doc.text)))
 const availablePrompts = computed(() => preferences.prompts.filter(p=>match(p.title+' '+p.category+' '+p.text)))
 // 用户可能在另一页清理了草稿里引用的知识库附件。
-watch(() => [knowledge.ready, knowledge.docs.length], () => {
-  if (knowledge.ready && s.references.length) {
-    s.references = s.references.filter(ref => knowledge.docs.some(doc => doc.id === ref.id))
+watch(() => [knowledge.value.ready, knowledge.value.docs.length], () => {
+  if (knowledge.value.ready && s.references.length) {
+    s.references = s.references.filter(ref => knowledge.value.docs.some(doc => doc.id === ref.id))
   }
 }, {immediate:true})
 const adding = computed(() => menu.value==='sources' || menu.value==='knowledge')
@@ -79,6 +81,7 @@ function input(e) {
   }
 }
 function choose(kind,item) {
+  if (kind==='agent' && integrated.value && (s.remoteId || props.generating)) return
   if (atIndex>=0 && /[@＠]/.test(s.draft[atIndex])) {
     s.draft = s.draft.slice(0,atIndex)+s.draft.slice(atIndex+1)
   }
@@ -111,6 +114,12 @@ function cite(doc) {
   focus()
 }
 function attach(e) {
+  attachWarning.value=''
+  if (integrated.value && [...e.target.files].some(f=>!f.size || f.size>5*1024*1024 || !/\.(md|txt|csv)$/i.test(f.name))) {
+    attachWarning.value='集成问答支持 5 MB 以内的 TXT、MD、CSV。其他文件请在知识库上传。'
+    e.target.value=''
+    return
+  }
   for (const file of e.target.files) {
     if (!s.files.some(f => f.name===file.name && f.lastModified===file.lastModified && f.size===file.size)) s.files.push(file)
   }
@@ -156,16 +165,17 @@ defineExpose({fill, showPreview, onboard, focus})
 
 <template>
   <div ref="box" class="composer" :class="{compact}" @keydown="keydown">
-    <div v-if="s.agent || (!fixedDevice && s.deviceId) || s.files.length || s.references.length" class="context">
-      <span v-if="s.agent"><Icon name="bot" :size="16"/>@{{ s.agent.name }}
-        <button title="移除智能体" aria-label="移除智能体" @click="s.agent=null"><Icon name="close" :size="14"/></button>
+    <small v-if="attachWarning" role="alert">{{ attachWarning }}</small>
+    <div v-if="(integrated && platformAgent) || s.agent || (!fixedDevice && s.deviceId) || s.files.length || s.references.length" class="context">
+      <span v-if="s.agent || (integrated && platformAgent)"><Icon name="bot" :size="16"/>@{{ s.agent?.name || platformAgent?.name }}
+        <button v-if="s.agent && (!integrated || (!s.remoteId && !generating))" title="移除智能体" aria-label="移除智能体" @click="s.agent=null"><Icon name="close" :size="14"/></button>
       </span>
       <span v-if="!fixedDevice && device">
         <button title="查看信号量" @click="open('signals',$event.currentTarget)"><Icon name="devices" :size="16"/>{{ device.name }}<Icon name="chevronDown" :size="13"/></button>
         <button title="取消关联设备" aria-label="取消关联设备" @click="s.deviceId=''"><Icon name="close" :size="14"/></button>
       </span>
-      <span v-for="(f,i) in s.files" :key="i" class="filename" :title="f.name+' · 仅本地演示，文件不会上传'">
-        <Icon name="clip" :size="15"/><b>{{ f.name }}</b>
+      <span v-for="(f,i) in s.files" :key="i" class="filename" :title="integrated?'发送时附带文件前 1200 字':f.name+' · 仅本地演示，文件不会上传'">
+        <Icon name="clip" :size="15"/><b>{{ f.name }}</b><small v-if="integrated">发送前 1200 字</small>
         <button :aria-label="'移除附件 '+f.name" title="移除附件" @click="s.files.splice(i,1)"><Icon name="close" :size="14"/></button>
       </span>
       <span v-for="(doc,i) in s.references" :key="doc.id" class="reference" :title="doc.text.slice(0,350)">
@@ -176,7 +186,7 @@ defineExpose({fill, showPreview, onboard, focus})
     <textarea id="draft" ref="draft" rows="3" aria-label="输入问题" :value="preview || s.draft" :class="{preview}"
               :placeholder="s.scenario ? '继续追问「'+s.scenario.name+'」…' : boardMode ? '询问当前工作台的数据…' : libraryDocs ? '针对所选知识提问…' : projectMode ? '询问当前项目，@ 关联智能体…' : fixedDevice ? '询问当前设备，@ 关联智能体…' : '输入你的问题，或使用 @ 关联智能体、设备…'" @input="input" @pointerdown="showPreview('')" @beforeinput="showPreview('')"/>
     <div class="tools">
-      <input type="file" ref="pick" hidden multiple @change="attach">
+      <input type="file" :accept="integrated?'.md,.txt,.csv':undefined" ref="pick" hidden multiple @change="attach">
       <button class="add" title="添加附件" aria-label="添加附件" :aria-expanded="adding"
               @click="adding ? close() : open('sources',$event.currentTarget)"><Icon name="plus" :size="21"/></button>
       <button data-mention class="tool" title="@ 关联智能体" aria-label="关联智能体" @click="open('agents',$event.currentTarget)">
@@ -191,7 +201,10 @@ defineExpose({fill, showPreview, onboard, focus})
       <button v-if="!compact" class="tool" aria-label="选择提示词" title="提示词库" @click="open('prompts',$event.currentTarget)">
         <Icon name="prompt" :size="18"/><span>提示词</span>
       </button>
-      <button class="tool model" title="选择模型（演示）" aria-label="选择模型" @click="open('models',$event.currentTarget)">
+      <button v-if="integrated" class="tool model live-model" :title="platformAgent?.info || '请选择智能体'" @click="open('agents',$event.currentTarget)">
+        <Icon name="bot" :size="18"/><b>{{ platformAgent?.model || (platformAgent ? '平台模型' : '选择智能体') }}</b><Icon name="chevronDown" :size="13"/>
+      </button>
+      <button v-else class="tool model" title="选择模型（演示）" aria-label="选择模型" @click="open('models',$event.currentTarget)">
         <Icon name="model" :size="19"/>{{ s.model.name }}<Icon name="chevronDown" :size="13"/>
       </button>
       <span class="voice" title="语音转文字暂未接入">
@@ -244,14 +257,15 @@ defineExpose({fill, showPreview, onboard, focus})
         <header>
           <button :class="{selected:menu==='agents'}" @click="menu='agents';filter=''">智能体</button>
           <button v-if="!compact" :class="{selected:menu==='devices'}" @click="menu='devices';filter=''">业务设备</button>
-          <small v-if="menu==='agents'">模拟数据</small>
+          <small v-if="menu==='agents'">{{ integrated ? '平台 · '+availableAgents.length : '模拟数据' }}</small>
           <button v-else class="selected" @click="menu='onboard'">接入引导</button>
         </header>
         <input v-model="filter" ref="search" :placeholder="menu==='agents'?'搜索智能体':'搜索站点、设备名称或编号'"
                @keydown.enter.prevent="menu==='agents' && availableAgents.length===1 && choose('agent',availableAgents[0])">
         <template v-if="menu==='agents'">
-          <button v-for="a in availableAgents" :key="a.id" class="choice" @click="choose('agent',a)">
-            <Icon :name="a.icon"/><span>{{ a.name }}<small>{{ a.info }}</small></span><Icon v-if="s.agent?.id===a.id" name="check"/>
+          <small v-if="integrated && s.remoteId">当前会话已绑定智能体，请在新会话中切换。</small>
+          <button v-for="a in availableAgents" :disabled="integrated && (!!s.remoteId || generating)" :key="a.id" class="choice" @click="choose('agent',a)">
+            <Icon :name="a.icon"/><span>{{ a.name }}<small>{{ a.info }}</small></span><Icon v-if="(integrated ? platformAgent : s.agent)?.id===a.id" name="check"/>
           </button>
           <small v-if="!availableAgents.length">没有匹配的智能体</small>
         </template>
@@ -287,6 +301,9 @@ defineExpose({fill, showPreview, onboard, focus})
 </template>
 
 <style scoped>
+.live-model b {font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:155px}
+.picker .choice:disabled {opacity:.65;cursor:default}
+[role=alert] {color:#b21c40;font-size:12px}
 .composer {
   padding:19px 17px 15px; border:1.5px solid transparent; border-radius:23px;
   background:linear-gradient(white,white) padding-box,linear-gradient(118deg,#bdc9ff,#cbc1ff 60%,#b3c9ff) border-box;

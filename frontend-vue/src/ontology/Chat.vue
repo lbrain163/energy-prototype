@@ -1,5 +1,7 @@
 <script setup>
 import {computed, nextTick, onMounted, ref} from 'vue'
+import {integrated,platform} from './openPlatform.js'
+import {useLiveChat} from './liveChat.js'
 import Composer from './Composer.vue'
 import ReplyBody from './ReplyBody.vue'
 import Icon from './Icon.vue'
@@ -65,7 +67,14 @@ function trackScroll({target}) {
 function followReply() {
   nextTick(()=>{ if (follow) bottom() })
 }
+const {selected:platformAgent,send:sendLive}=useLiveChat(props,s,followReply)
 function stop() {
+  const playback=s.messages.at(-1)?.playback
+  if (playback?.live) {
+    playback.cancel()
+    composer.value?.focus()
+    return
+  }
   if (generating.value) s.messages.at(-1).playback.active = false
   composer.value?.focus()
 }
@@ -100,6 +109,12 @@ function bottom() { if (log.value) log.value.scrollTop = log.value.scrollHeight 
 function send(text) {
   const question = text.trim()
   if (!question || generating.value) return
+  if (integrated.value) {
+    error.value=''
+    follow=true
+    sendLive(question).catch(e=>error.value=e.message)
+    return
+  }
   if (!s.messages.length) s.name = prompts.find(p=>p.text===question)?.name || question.slice(0,36)
   const refs = s.references.filter(doc=>exists(doc.id))
   const answer = getAnswer(question, refs)
@@ -144,7 +159,8 @@ onMounted(()=>{ if (!s.example) bottom() })
     </div>
     <div v-if="embedded && !s.messages.length" class="device-welcome">
       <h3><span><Icon name="bot" :size="18"/></span>能源管家</h3>
-      <p v-if="library">在当前范围检索原文，回答下方可查看和下载引用资料。</p>
+      <p v-if="integrated">当前范围将随问题发送给平台智能体，演示指标仅供参考。</p>
+      <p v-else-if="library">在当前范围检索原文，回答下方可查看和下载引用资料。</p>
       <p v-else-if="workbench">可以直接询问「{{ workbench.range }}」的指标和变化，也可以点击图表上的对话图标提问。</p>
       <p v-else-if="project">可以问我这个项目的用能、设备和告警情况。</p>
       <p v-else>{{ alarm ? '已关联告警与设备，可查看触发原因和处置进度。' : '已关联当前设备，你可以直接提问。' }}</p>
@@ -154,10 +170,10 @@ onMounted(()=>{ if (!s.example) bottom() })
     </div>
     <div v-if="s.messages.length" ref="log" class="log" role="log" aria-label="对话记录" :aria-busy="generating" @scroll="trackScroll">
       <div class="thread">
-        <article v-for="({question,agent,attachments,references,model,answer,playback},i) in s.messages" :key="i">
+        <article v-for="({question,agent,attachments,references,model,answer,playback,live,warning},i) in s.messages" :key="i">
           <div class="question">
             {{ question }}
-            <small v-for="(file,j) in attachments" :key="j"><Icon name="clip" :size="15"/> {{ file }} · 仅本地</small>
+            <small v-for="(file,j) in attachments" :key="j"><Icon name="clip" :size="15"/> {{ file }} · {{ live?'文本节选':'仅本地' }}</small>
             <details v-for="doc in references" :key="doc.id">
               <summary><Icon name="book" :size="15"/> {{ doc.name }} · 知识库</summary>
               {{ doc.text.slice(0,1200) }}{{ doc.text.length>1200 ? '…' : '' }}
@@ -165,10 +181,11 @@ onMounted(()=>{ if (!s.example) bottom() })
           </div>
           <h3>
             <span><Icon name="bot" :size="18"/></span>{{ agent || '能源管家' }}
-            <small>{{ model }} · 模拟回答</small>
+            <small>{{ model }} · {{ live ? '集成问答' : '模拟回答' }}</small>
             <small v-if="playback?.active" class="generating">正在生成</small>
           </h3>
           <ReplyBody :text="answer.text" :playback="playback" @progress="followReply" @complete="complete(i)"/>
+          <div v-if="warning" class="stopped" role="alert">{{ warning }} <button @click="composer.fill(question)">重新填入</button></div>
           <div v-if="playback && !playback.active" class="stopped">
             已停止生成 <button @click="complete(i)">显示完整回答</button>
           </div>
@@ -221,10 +238,11 @@ onMounted(()=>{ if (!s.example) bottom() })
           </svg>
           <span>你好，我是<em>能源管家</em></span>
         </h1>
-        <p>从设备监测到告警处置，随时解答你的能源业务问题</p>
+        <p v-if="integrated">集成问答 · {{ platform.busy ? '正在连接本体平台…' : platform.agents.length + ' 个业务智能体可用' }}</p>
+        <p v-else>从设备监测到告警处置，随时解答你的能源业务问题</p>
       </header>
-      <small v-if="error" role="alert">{{ error }}</small>
-      <Composer ref="composer" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs"
+      <small v-if="error || (integrated && platform.error)" role="alert">{{ error || platform.error }}</small>
+      <Composer ref="composer" :platform-agent="platformAgent" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs"
                 :generating="generating" @send="send" @stop="stop"/>
       <template v-if="!embedded && !s.messages.length">
         <div class="suggestions" aria-label="快捷问题">
@@ -236,6 +254,7 @@ onMounted(()=>{ if (!s.example) bottom() })
         </div>
         <EnergyFlow/>
       </template>
+      <small v-else-if="integrated" class="notice">集成问答 · {{ platformAgent?.name || '智能体不可用' }}</small>
       <small v-else class="notice">{{ embedded ? '本地模拟问答 · 附件仅在本机显示' : '本地演示 · 回答基于模拟数据，附件仅在本机显示' }}</small>
     </div>
   </div>
