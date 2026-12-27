@@ -7,7 +7,7 @@ import {integrated,platform} from './openPlatform.js'
 import {preferences} from './preferences.js'
 import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,signalRows} from './energy'
 
-const props = defineProps({session:Object,energy:Object,platformAgent:Object,fixedDevice:Boolean,generating:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
+const props = defineProps({session:Object,energy:Object,selectedAgent:Object,fixedDevice:Boolean,generating:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
 const emit = defineEmits(['send','stop'])
 const s = props.session
 const compact = computed(() => props.fixedDevice || props.projectMode)
@@ -170,8 +170,8 @@ defineExpose({fill, showPreview, onboard, focus})
 <template>
   <div ref="box" class="composer" :class="{compact}" @keydown="keydown">
     <small v-if="attachWarning" role="alert">{{ attachWarning }}</small>
-    <div v-if="(integrated && platformAgent) || s.agent || (!fixedDevice && s.deviceId) || s.files.length || s.references.length" class="context">
-      <span v-if="s.agent || (integrated && platformAgent)"><Icon name="bot" :size="16"/>@{{ s.agent?.name || platformAgent?.name }}
+    <div v-if="selectedAgent || (!fixedDevice && s.deviceId) || s.files.length || s.references.length" class="context">
+      <span v-if="selectedAgent"><Icon name="bot" :size="16"/>@{{ selectedAgent.name }}
         <button v-if="s.agent && (!integrated || (!s.remoteId && !generating))" title="移除智能体" aria-label="移除智能体" @click="s.agent=null"><Icon name="close" :size="14"/></button>
       </span>
       <span v-if="!fixedDevice && device">
@@ -265,8 +265,9 @@ defineExpose({fill, showPreview, onboard, focus})
                @keydown.enter.prevent="menu==='agents' && availableAgents.length===1 && choose('agent',availableAgents[0])">
         <template v-if="menu==='agents'">
           <small v-if="integrated && s.remoteId">当前会话已绑定智能体，请在新会话中切换。</small>
-          <button v-for="a in availableAgents" :disabled="integrated && (!!s.remoteId || generating)" :key="a.id" class="choice" @click="choose('agent',a)">
-            <Icon :name="a.icon"/><span>{{ a.name }}<small>{{ a.info }}</small></span><Icon v-if="(integrated ? platformAgent : s.agent)?.id===a.id" name="check"/>
+          <button v-for="a in availableAgents" :key="a.id" :aria-pressed="selectedAgent?.id===a.id"
+                  :disabled="integrated && (!!s.remoteId || generating)" class="choice" @click="choose('agent',a)">
+            <Icon :name="a.icon"/><span>{{ a.name }}<small>{{ a.info }}</small></span><Icon v-if="selectedAgent?.id===a.id" name="check"/>
           </button>
           <small v-if="!availableAgents.length">没有匹配的智能体</small>
         </template>

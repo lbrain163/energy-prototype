@@ -34,7 +34,7 @@ function snapshot(props,session) {
 
 export function useLiveChat(props,session,progress) {
   const register=inject('registerConversation',()=>{})
-  const selected=computed(()=>{
+  const target=computed(()=>{
     const agents=platform.agents
     if (session.agent) return agents.find(a=>a.id===session.agent.id)
     if (session.remoteId) return null
@@ -42,7 +42,7 @@ export function useLiveChat(props,session,progress) {
     return agents.find(a=>preferred.test(a.name)) || agents[0]
   })
   async function send(question) {
-    const agent=selected.value
+    const agent=target.value
     if (!agent) throw new Error(platform.error || '暂无可用的智能体，请在设置中刷新或重新选择。')
     const refs=session.references.slice()
     if (props.library?.bound && !refs.some(d=>d.id===props.library.bound.id)) refs.push(props.library.bound)
@@ -61,7 +61,6 @@ export function useLiveChat(props,session,progress) {
     const files=[...session.files]
     const control=new AbortController()
     const playback={live:true,active:true,cancel:()=>control.abort()}
-    session.agent=agent
     session.messages.push({question,answer:{text:''},playback,live:true,agent:agent.name,model:agent.model || '平台模型',
       attachments:files.map(f=>f.name),references:refs})
     if (session.messages.length===1) session.name=question.slice(0,36)
@@ -81,6 +80,8 @@ export function useLiveChat(props,session,progress) {
       if (control.signal.aborted) return
       await streamAnswer(agent.id,prompt,session.remoteId,control.signal,(type,data)=>{
         if (data.sessionId && !session.remoteId) {
+          // 平台确认创建会话后才绑定实际应答的智能体。
+          session.agent=agent
           session.remoteId=data.sessionId
           register(session)
         }
@@ -115,5 +116,5 @@ export function useLiveChat(props,session,progress) {
       progress()
     }
   }
-  return {selected,send}
+  return {target,send}
 }

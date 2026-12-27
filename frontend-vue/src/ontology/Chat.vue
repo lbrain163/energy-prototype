@@ -67,7 +67,9 @@ function trackScroll({target}) {
 function followReply() {
   nextTick(()=>{ if (follow) bottom() })
 }
-const {selected:platformAgent,send:sendLive}=useLiveChat(props,s,followReply)
+const {target:platformAgent,send:sendLive}=useLiveChat(props,s,followReply)
+// 工作会话只显示手动选择或历史绑定的智能体，业务侧栏保留场景推荐。
+const selectedAgent = computed(() => s.agent || (integrated.value && embedded.value ? platformAgent.value : null))
 function stop() {
   const playback=s.messages.at(-1)?.playback
   if (playback?.live) {
@@ -242,7 +244,7 @@ onMounted(()=>{ if (!s.example) bottom() })
         <p v-else>从设备监测到告警处置，随时解答你的能源业务问题</p>
       </header>
       <small v-if="error || (integrated && platform.error)" role="alert">{{ error || platform.error }}</small>
-      <Composer ref="composer" :platform-agent="platformAgent" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs"
+      <Composer ref="composer" :selected-agent="selectedAgent" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs"
                 :generating="generating" @send="send" @stop="stop"/>
       <template v-if="!embedded && !s.messages.length">
         <div class="suggestions" aria-label="快捷问题">

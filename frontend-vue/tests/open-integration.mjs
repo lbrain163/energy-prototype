@@ -56,7 +56,7 @@ try {
       const agentId = Number(path.split('/')[1])
       chats.push({agentId,...data})
       if (data.sessionId) return stream(event('error',{message:'平台测试推理失败'}))
-      const sessionId = agentId===28 ? 81 : 82
+      const sessionId = 81 + history.length
       const content = agentId===28 ? answer : '资料编号 **W-601**'
       history.push({id:sessionId,agentId,title:data.question})
       // 主会话结束时重复全文，知识问答只发结束标识，分别验证去重和增量拼接。
@@ -84,7 +84,22 @@ try {
   }
 
   await page.goto(url)
-  await loc('.composer .context').first().waitFor()
+  await page.getByText(/2 个业务智能体可用/).waitFor()
+  const expectUnselected = async () => {
+    assert.equal(await loc('.composer .context').count(),0)
+    await click('关联智能体')
+    assert.equal(await loc('.picker .choice[aria-pressed=false]').count(),2)
+    await page.keyboard.press('Escape')
+  }
+  await expectUnselected()
+  await click('关联智能体')
+  await loc('.picker .choice').filter({hasText:agents[0].name}).click()
+  assert.match(await loc('.composer .context').innerText(),/平台知识问答/)
+  await click('关联智能体')
+  assert.match(await loc('.picker .choice[aria-pressed=true]').innerText(),/平台知识问答/)
+  await page.keyboard.press('Escape')
+  await click('移除智能体')
+  await expectUnselected()
   for (const [width,height] of [[1512,785],[1440,760],[1366,680],[1280,600],[1024,650],[375,750]]) {
     await page.setViewportSize({width,height})
     await loc('figure li:last-child span').waitFor()
@@ -109,6 +124,7 @@ try {
   await go('projects')
   assert.deepEqual(await panelSearch(),sessionSearch)
   await click('项目问答')
+  assert.match(await loc('.project-chat .composer .context').innerText(),/平台知识问答/)
   await click('选择模型')
   const trigger=await button('选择模型').boundingBox()
   const popup=await loc('.model-picker').boundingBox()
@@ -143,6 +159,8 @@ try {
   await loc('.session-list [data-session]').filter({hasText:question}).click()
   await checkMarkdown()
   assert.ok(requests.includes('GET sessions/81/messages'))
+  assert.match(await loc('.composer .context').innerText(),/平台能耗分析/)
+  assert.equal(await button('移除智能体').count(),0)
   assert.equal(chats.length,1)
   await ask('储能柜过温如何处置？')
   await page.getByRole('alert').filter({hasText:'平台测试推理失败'}).waitFor()
@@ -215,6 +233,19 @@ try {
   assert.deepEqual(docs,[guide])
   console.log('通过 · 平台知识空间、文件问答、私人上传、刷新、原件下载和删除')
 
+  await go('chat')
+  await click('新建会话')
+  await expectUnselected()
+  await ask('直接提问，不指定智能体')
+  await reply.locator('strong').filter({hasText:'W-601'}).waitFor()
+  assert.deepEqual(chats.at(-1),{agentId:12,question:'直接提问，不指定智能体'})
+  assert.match(await loc('.composer .context').innerText(),/平台知识问答/)
+  assert.equal(await button('移除智能体').count(),0)
+  await click('新建会话')
+  await expectUnselected()
+  console.log('通过 · 工作会话没有预选智能体，支持手动选择、移除、直接提问和历史会话关联')
+
+  await go('knowledge')
   offline=true
   await page.reload()
   await page.getByRole('alert').filter({hasText:'平台测试连接中断'}).waitFor()
@@ -223,7 +254,7 @@ try {
   await ask('储能柜过温如何处置？')
   await page.getByRole('alert').filter({hasText:'平台测试连接中断'}).waitFor()
   assert.equal(await loc('.reply').count(),0)
-  assert.equal(chats.length,4)
+  assert.equal(chats.length,5)
   await settings()
   await click('模拟问答')
   const calls = requests.length
