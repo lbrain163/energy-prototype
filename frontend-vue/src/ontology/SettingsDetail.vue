@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import AgentSettings from './AgentSettings.vue'
 import ModeSettings from './ModeSettings.vue'
 import Icon from './Icon.vue'
 import { preferences as prefs, preferenceId, updatePreferences } from './preferences.js'
@@ -87,6 +88,7 @@ function submit() {
 
 <template>
   <section class="settings-detail" v-if="prefs.section==='mode'"><ModeSettings @ask="emit('ask',$event)"/></section>
+  <section v-else-if="prefs.section==='agents'" class="settings-detail"><AgentSettings @ask="emit('ask',$event)"/></section>
   <section v-else class="settings-detail">
     <div class="settings-page">
       <header>

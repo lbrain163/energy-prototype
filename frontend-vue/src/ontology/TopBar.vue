@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import { sessionKeywords } from './sessionExamples.js'
 import { knowledge } from './librarySource.js'
-import {integrated,platform} from './openPlatform.js'
+import {availableAgents} from './personalAgents.js'
 import { projectList } from './projects.js'
 import { ALARMS, DEVICES, SITES, WORK_ORDERS } from './energy'
 
@@ -27,7 +27,8 @@ const results = computed(() => {
     DEVICES.map(d => ({ icon:'devices', type:'设备', title:d.name, id:d.id, more:SITES.find(s => s.id === d.siteId)?.name })),
     ALARMS.map(a => ({ icon:'bell', type:'告警', title:a.name, id:a.id, section:'events', more:[a.deviceCode, a.variable, props.energy.alarmStatus[a.id]].join(' ') })),
     WORK_ORDERS.map(o => ({ icon:'orders', type:'工单', title:o.name, id:o.id, section:'orders', more:[o.assignee, o.alarmId, props.energy.orderStatus[o.id]].join(' ') })),
-    integrated.value ? platform.agents.map(agent=>({icon:'bot',type:'智能体',id:String(agent.id),title:agent.name,more:agent.info,agent})) : [],
+    availableAgents.value.map(agent=>({icon:agent.icon,type:agent.personal ? '个人智能体' : '智能体',
+      id:String(agent.id),title:agent.name,more:agent.info,agent})),
     knowledge.value.docs.map(doc => ({icon:'knowledge',type:'知识文件',id:doc.id,title:doc.name,doc}))
   ]
   if (!term) return groups.flatMap(group => group.slice(0, 2))
@@ -113,7 +114,7 @@ onBeforeUnmount(() => {
         <Icon name="search" :size="19" />
         <input ref="field" v-model="query" aria-label="全局搜索" role="combobox" aria-autocomplete="list"
           :aria-expanded="menu === 'search'" aria-controls="ai-results" :aria-activedescendant="menu === 'search' && results.length ? 'ai-hit-' + current : undefined"
-          placeholder="搜索会话、项目、设备、告警、知识文件…" autocomplete="off" @focus="menu = 'search'" @keydown="searchKey">
+          placeholder="搜索会话、智能体、项目、设备、告警、知识文件…" autocomplete="off" @focus="menu = 'search'" @keydown="searchKey">
         <kbd>⌘ K</kbd>
         <button aria-label="关闭搜索" class="close-search" @click.stop="close"><Icon name="close" /></button>
       </div>
@@ -121,7 +122,7 @@ onBeforeUnmount(() => {
         <button v-for="(item, i) in results" :id="'ai-hit-' + i" :key="item.type + (item.id || item.session.id)"
           role="option" :aria-selected="i === current" tabindex="-1" @pointerdown.prevent @click="choose(item)">
           <Icon :name="item.icon" :size="16" />
-          <span>{{ item.title }}</span><small v-if="item.id && !item.project && !item.doc && !item.title.includes(item.id)">{{ item.id }}</small>
+          <span>{{ item.title }}</span><small v-if="item.id && !item.project && !item.doc && !item.agent && !item.title.includes(item.id)">{{ item.id }}</small>
           <small>{{ item.type }}</small>
         </button>
         <p v-if="!results.length">没有找到匹配的内容</p>

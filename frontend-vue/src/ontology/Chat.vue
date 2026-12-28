@@ -1,7 +1,8 @@
 <script setup>
-import {computed, nextTick, onMounted, ref} from 'vue'
+import {computed, nextTick, onMounted, ref, watch} from 'vue'
 import {integrated,platform} from './openPlatform.js'
 import {useLiveChat} from './liveChat.js'
+import {findPersonal,personalDocs,personalProblem} from './personalAgents.js'
 import Composer from './Composer.vue'
 import ReplyBody from './ReplyBody.vue'
 import Icon from './Icon.vue'
@@ -24,6 +25,24 @@ const embedded = computed(() => !!(props.device || context.value))
 const exists = id => knowledge.docs.some(doc=>doc.id===id)
 const saved = question => preferences.memories.some(item=>item.text===question)
 const error = ref('')
+const personal = computed(()=>s.agent?.personal ? findPersonal(s.agent.id) : null)
+const agentProblem = computed(()=>{
+  if (!s.agent?.personal) return ''
+  const issue=personalProblem(personal.value)
+  if (!issue && s.remoteBaseId && s.remoteBaseId!==personal.value.baseId) {
+    return '该智能体的基础智能体已变更，请新建会话。'
+  }
+  return issue
+})
+const agentDocs = computed(()=>personal.value && !agentProblem.value ? personalDocs(personal.value) : [])
+watch(personal,(agent,previous)=>{
+  if ((agent || previous) && !embedded.value && !scene && !s.remoteId && !s.messages.length) {
+    s.name=agent ? '@'+agent.name : '新会话'
+  }
+},{immediate:true})
+const shortcuts = computed(()=>personal.value?.starters.length
+  ? personal.value.starters.map(text=>({name:text, text, icon:'prompt', color:'var(--accent)'}))
+  : prompts)
 function remember(question) {
   error.value = !saveMemory(question) ? preferences.error : ''
 }
@@ -33,10 +52,17 @@ async function download(source) {
   catch(e) { error.value=e.message }
 }
 function getAnswer(question, refs) {
+  const agent=personal.value
+  if (agent && /^(你好|(?:你好[，,。！! ]*)?(?:你是谁|你能做什么|你可以做什么|介绍一下你自己|介绍一下自己))[？?。！!]*$/.test(question)) {
+    return { text:'我是'+agent.name+'。'+agent.description, followups:agent.starters }
+  }
   if (props.library) return askKnowledge(question, refs.length ? refs : props.library.docs)
+  if (agent && refs.length && embedded.value && /资料|规程|手册|原文|文档|规范/.test(question)) {
+    return askKnowledge(question,refs)
+  }
   if (props.workbench) return props.workbench.answer(question,s.messages.at(-1)?.answer.contextQuestion)
   if (props.project) return props.project.answer(question)
-  const localAnswer = () => answerQuestion(props.energy,question,s.deviceId,s.agent?.id,!!props.device)
+  const localAnswer = () => answerQuestion(props.energy,question,s.deviceId,agent?.mockBase || s.agent?.id,!!props.device)
   if (props.device) return localAnswer()
   if (refs.length) {
     const answer = askKnowledge(question, refs)
@@ -45,7 +71,7 @@ function getAnswer(question, refs) {
       const live = localAnswer()
       return {...live, sources:answer.sources, text:live.text + (answer.sources.length ? '\n\n' + answer.text : '')}
     }
-    return answer
+    if (!agent || answer.sources.length || s.references.length || agent.mockBase==='knowledge') return answer
   }
   if (scene) return exampleAnswer(s,props.energy,question,knowledge.docs)
   const memory = recall(question)
@@ -67,9 +93,9 @@ function trackScroll({target}) {
 function followReply() {
   nextTick(()=>{ if (follow) bottom() })
 }
-const {target:platformAgent,send:sendLive}=useLiveChat(props,s,followReply)
+const {target:platformAgent,send:sendLive}=useLiveChat(props,s,followReply,personal)
 // 工作会话只显示手动选择或历史绑定的智能体，业务侧栏保留场景推荐。
-const selectedAgent = computed(() => s.agent || (integrated.value && embedded.value ? platformAgent.value : null))
+const selectedAgent = computed(() => personal.value || s.agent || (integrated.value && embedded.value ? platformAgent.value : null))
 function stop() {
   const playback=s.messages.at(-1)?.playback
   if (playback?.live) {
@@ -110,7 +136,7 @@ defineExpose({focus: () => composer.value?.focus()})
 function bottom() { if (log.value) log.value.scrollTop = log.value.scrollHeight }
 function send(text) {
   const question = text.trim()
-  if (!question || generating.value) return
+  if (!question || generating.value || agentProblem.value) return
   if (integrated.value) {
     error.value=''
     follow=true
@@ -119,6 +145,9 @@ function send(text) {
   }
   if (!s.messages.length) s.name = prompts.find(p=>p.text===question)?.name || question.slice(0,36)
   const refs = s.references.filter(doc=>exists(doc.id))
+  for (const doc of agentDocs.value) {
+    if (!refs.some(d=>d.id===doc.id)) refs.push(doc)
+  }
   const answer = getAnswer(question, refs)
   if (refs.length || props.library || usesDocs) {
     const ids = [...refs,...(answer.sources || [])].map(doc=>doc.id)
@@ -128,7 +157,7 @@ function send(text) {
   const playback = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ? null : {active:true,started:performance.now(),visible:1}
   follow = true
-  s.messages.push({question, answer, playback, agent:s.agent?.name, model:s.model.name,
+  s.messages.push({question, answer, playback, agent:selectedAgent.value?.name, model:s.model.name,
     attachments:s.files.map(f=>f.name), references:refs})
   if (!embedded.value && answer.deviceId) s.deviceId = answer.deviceId
   if (s.example) emit('continue-example',s)
@@ -160,7 +189,7 @@ onMounted(()=>{ if (!s.example) bottom() })
       <Icon :name="workbench ? 'workbench' : library ? 'knowledge' : 'projects'" :size="17"/><strong :title="context.name">{{ context.name }}</strong><span>{{ context.scope }}</span>
     </div>
     <div v-if="embedded && !s.messages.length" class="device-welcome">
-      <h3><span><Icon name="bot" :size="18"/></span>能源管家</h3>
+      <h3><span><Icon :name="personal?.icon || 'bot'" :size="18"/></span>{{ personal?.name || '能源管家' }}</h3>
       <p v-if="integrated">当前范围将随问题发送给平台智能体，演示指标仅供参考。</p>
       <p v-else-if="library">在当前范围检索原文，回答下方可查看和下载引用资料。</p>
       <p v-else-if="workbench">可以直接询问「{{ workbench.range }}」的指标和变化，也可以点击图表上的对话图标提问。</p>
@@ -238,17 +267,18 @@ onMounted(()=>{ if (!s.example) bottom() })
             <path fill="#7b66fc" d="M43 2Q44-1 45 2Q46 8 52 9Q56 10 52 11Q46 12 45 18Q44 22 43 18Q42 12 36 11Q32 10 36 9Q42 8 43 2Z"/>
             <path fill="#65c7fb" d="M44 37Q45 35 46 37Q47 41 51 42Q53 43 51 44Q47 45 46 49Q45 51 44 49Q43 45 39 44Q37 43 39 42Q43 41 44 37Z"/>
           </svg>
-          <span>你好，我是<em>能源管家</em></span>
+          <span>你好，我是<em>{{ personal?.name || '能源管家' }}</em></span>
         </h1>
-        <p v-if="integrated">集成问答 · {{ platform.busy ? '正在连接本体平台…' : platform.agents.length + ' 个业务智能体可用' }}</p>
+        <p v-if="personal">{{ personal.description || personal.category+' · 个人智能体' }}</p>
+        <p v-else-if="integrated">集成问答 · {{ platform.busy ? '正在连接本体平台…' : platform.agents.length + ' 个业务智能体可用' }}</p>
         <p v-else>从设备监测到告警处置，随时解答你的能源业务问题</p>
       </header>
-      <small v-if="error || (integrated && platform.error)" role="alert">{{ error || platform.error }}</small>
-      <Composer ref="composer" :selected-agent="selectedAgent" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs"
+      <small v-if="agentProblem || error || (integrated && platform.error)" role="alert">{{ agentProblem || error || platform.error }}</small>
+      <Composer ref="composer" :selected-agent="selectedAgent" :agent-docs="agentDocs" :session="s" :energy="energy" :fixed-device="!!device" :project-mode="!!context" :board-mode="!!workbench" :library-docs="library?.docs"
                 :generating="generating" @send="send" @stop="stop"/>
       <template v-if="!embedded && !s.messages.length">
-        <div class="suggestions" aria-label="快捷问题">
-          <button v-for="p in prompts" :key="p.name"
+        <div class="suggestions" :class="{starters:personal?.starters.length}" aria-label="快捷问题">
+          <button v-for="p in shortcuts" :key="p.name"
                   @mousemove="composer.showPreview(p.text)" @mouseleave="composer.showPreview('')"
                   @focus="composer.showPreview(p.text)" @blur="composer.showPreview('')" @click="composer.fill(p.text)">
             <Icon :name="p.icon" :style="{color:p.color}"/>{{ p.name }}
@@ -256,7 +286,7 @@ onMounted(()=>{ if (!s.example) bottom() })
         </div>
         <EnergyFlow/>
       </template>
-      <small v-else-if="integrated" class="notice">集成问答 · {{ platformAgent?.name || '智能体不可用' }}</small>
+      <small v-else-if="integrated" class="notice">集成问答 · {{ personal?.name || platformAgent?.name || '智能体不可用' }}</small>
       <small v-else class="notice">{{ embedded ? '本地模拟问答 · 附件仅在本机显示' : '本地演示 · 回答基于模拟数据，附件仅在本机显示' }}</small>
     </div>
   </div>
@@ -292,6 +322,8 @@ onMounted(()=>{ if (!s.example) bottom() })
 .chat-center,.thread {width:min(850px,calc(100% - 88px)); margin:0 auto}
 .home .chat-center {padding:clamp(22px,calc(31dvh - 181px),185px) 0 clamp(12px,calc(10dvh - 53px),40px)}
 h1 {display:flex; gap:12px; align-items:center; justify-content:center; margin:0; font-size:clamp(30px,4cqw,39px); letter-spacing:.3px; font-weight:650; line-height:1.35}
+h1 span,h3,header p,.links button {overflow-wrap:anywhere}
+h1 svg,h3 span,.suggestions svg {flex:none}
 h1 em {font-style:normal; background:linear-gradient(110deg,#416ff1,#7050ea); color:transparent; background-clip:text}
 header p {text-align:center; color:#72819d; margin:clamp(8px,calc(4dvh - 19px),13px) 0 clamp(18px,calc(7dvh - 28px),43px); font-size:16px; letter-spacing:.35px}
 .suggestions {display:flex; justify-content:center; gap:12px; margin:clamp(14px,calc(4dvh - 12px),23px) 0 0}
@@ -371,6 +403,8 @@ h3 small,.notice {font-size:12px; color:var(--muted); font-weight:400}
     .home .suggestions button {padding-block:7px}
   }
 }
+.suggestions.starters { display:flex; flex-wrap:wrap; max-width:100% }
+.suggestions.starters button { overflow-wrap:anywhere; line-height:1.5; padding-inline:13px }
 .embedded { --ink:#18243e; font-size:13px; background:linear-gradient(#fafbff,#f5f7fd); color:#18243e }
 .bound-device { margin:14px; padding:10px 11px; background:white; display:flex; align-items:center; gap:7px; border:1px solid var(--line); border-radius:10px }
 .bound-device svg { color:var(--accent) }

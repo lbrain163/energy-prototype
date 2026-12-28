@@ -1,10 +1,16 @@
 import {computed,inject} from 'vue'
 import {platform,streamAnswer} from './openPlatform.js'
 import {knowledge} from './librarySource.js'
+import {personalDocs,rememberPersonalSession} from './personalAgents.js'
 import {DEVICES,signalRows} from './energy.js'
 
 const divider='\n\n【能源管家关联资料，仅供参考】\n'
-export const displayQuestion=text=>text.split(divider)[0]
+export function displayQuestion(text) {
+  const question=text.split(divider)[0]
+  // 平台会话标题只保留前 30 字，分隔符可能不完整。
+  const tail=question.lastIndexOf('\n\n【')
+  return tail>=0 && divider.startsWith(question.slice(tail)) ? question.slice(0,tail) : question
+}
 
 function snapshot(props,session) {
   const lines=[]
@@ -33,11 +39,14 @@ function snapshot(props,session) {
   return lines
 }
 
-export function useLiveChat(props,session,progress) {
+export function useLiveChat(props,session,progress,personal) {
   const register=inject('registerConversation',()=>{})
   const target=computed(()=>{
     const agents=platform.agents
-    if (session.agent) return agents.find(a=>a.id===session.agent.id)
+    if (session.agent) {
+      const id=session.agent.personal ? personal.value?.baseId : session.agent.id
+      return agents.find(a=>a.id===id)
+    }
     if (session.remoteId) return null
     const preferred=props.device ? /诊断|运维/ : /知识问答|通用问答/
     return agents.find(a=>preferred.test(a.name)) || agents[0]
@@ -45,9 +54,14 @@ export function useLiveChat(props,session,progress) {
   async function send(question) {
     const agent=target.value
     if (!agent) throw new Error(platform.error || '暂无可用的智能体，请在设置中刷新或重新选择。')
+    const profile=personal.value
     const refs=session.references.slice()
     if (props.library?.bound && !refs.some(d=>d.id===props.library.bound.id)) refs.push(props.library.bound)
-    if (props.library && !refs.length) {
+    if (profile) {
+      for (const doc of personalDocs(profile)) {
+        if (!refs.some(d=>d.id===doc.id)) refs.push(doc)
+      }
+    } else if (props.library && !refs.length) {
       const available=props.library.docs.filter(d=>d.searchable)
       const relevant=available.filter(d=>question.includes(d.name))
       // 仅在用户明确选中或点名时把演示资料发给平台。
@@ -58,11 +72,16 @@ export function useLiveChat(props,session,progress) {
       throw new Error('资料已不可用，请移除后重选。')
     }
     const context=snapshot(props,session)
+    // 角色指令作为本轮用户偏好，仅附在请求的关联资料内。平台配置和授权保持不变。
+    if (profile) context.unshift('个人智能体「'+profile.name+'」的角色指令\n'+profile.instructions)
     for (const doc of refs) context.push('《'+doc.name+'》'+doc.text.slice(0,1200))
     const files=[...session.files]
+    const limit='问题和资料合计超过 8000 字，请精简后重试。'
+    const prompt=()=>question+(context.length ? divider+context.join('\n') : '')
+    if (prompt().length>8000) throw new Error(limit)
     const control=new AbortController()
     const playback={live:true,active:true,cancel:()=>control.abort()}
-    session.messages.push({question,answer:{text:''},playback,live:true,agent:agent.name,model:agent.model || '平台模型',
+    session.messages.push({question,answer:{text:''},playback,live:true,agent:profile?.name || agent.name,model:agent.model || '平台模型',
       attachments:files.map(f=>f.name),references:refs})
     if (session.messages.length===1) session.name=question.slice(0,36)
     const item=session.messages.at(-1)
@@ -76,14 +95,18 @@ export function useLiveChat(props,session,progress) {
         if (text.includes('\0') || !text.trim()) throw new Error('附件无法读取，请选择 UTF-8 文本。')
         context.push('附件《'+file.name+'》节选\n'+text)
       }
-      const prompt=question+(context.length ? divider+context.join('\n') : '')
-      if (prompt.length>8000) throw new Error('问题和资料合计超过 8000 字，请精简后重试。')
+      const payload=prompt()
+      if (payload.length>8000) throw new Error(limit)
       if (control.signal.aborted) return
-      await streamAnswer(agent.id,prompt,session.remoteId,control.signal,(type,data)=>{
+      await streamAnswer(agent.id,payload,session.remoteId,control.signal,(type,data)=>{
         if (data.sessionId && !session.remoteId) {
           // 平台确认创建会话后才绑定实际应答的智能体。
-          session.agent=agent
+          session.agent=profile || agent
+          session.remoteBaseId=agent.id
           session.remoteId=data.sessionId
+          if (profile && !rememberPersonalSession(data.sessionId,profile)) {
+            item.warning='无法保存个人智能体关联，刷新后将按基础智能体恢复会话。'
+          }
           register(session)
         }
         if (type==='delta') item.answer.text+=data.content || ''

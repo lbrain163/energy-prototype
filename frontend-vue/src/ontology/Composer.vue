@@ -1,13 +1,14 @@
 <script setup>
 import {computed,nextTick,onBeforeUnmount,onMounted,ref,watch} from 'vue'
 import Icon from './Icon.vue'
-import {agents,models} from './catalog'
+import {models} from './catalog'
 import {knowledge} from './librarySource.js'
-import {integrated,platform} from './openPlatform.js'
+import {integrated} from './openPlatform.js'
+import {availableAgents as agentDirectory} from './personalAgents.js'
 import {preferences} from './preferences.js'
 import {DEVICES,SITES,NAMEPLATES,TECH_DOCS,deviceStatus,signalRows} from './energy'
 
-const props = defineProps({session:Object,energy:Object,selectedAgent:Object,fixedDevice:Boolean,generating:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
+const props = defineProps({session:Object,energy:Object,selectedAgent:Object,agentDocs:Array,fixedDevice:Boolean,generating:Boolean,projectMode:Boolean,boardMode:Boolean,libraryDocs:Array})
 const emit = defineEmits(['send','stop'])
 const s = props.session
 const compact = computed(() => props.fixedDevice || props.projectMode)
@@ -21,7 +22,7 @@ const groups = computed(() => SITES.map(site => ({
   ...site, devices: DEVICES.filter(d => d.siteId===site.id && match([site.name,site.id,d.id,d.name].join(' ')))
     .map(d => ({ ...d, status:deviceStatus(props.energy,d) }))
 })).filter(site => site.devices.length))
-const availableAgents = computed(() => (integrated.value ? platform.agents : agents).filter(a => match(a.name + a.info)))
+const availableAgents = computed(() => agentDirectory.value.filter(a => match(a.name + a.info)))
 const availableDocs = computed(() => (props.libraryDocs || knowledge.value.docs).filter(doc => doc.searchable && match(doc.name + doc.text)))
 const availablePrompts = computed(() => preferences.prompts.filter(p=>match(p.title+' '+p.category+' '+p.text)))
 // 用户可能在另一页清理了草稿里引用的知识库附件。
@@ -171,8 +172,11 @@ defineExpose({fill, showPreview, onboard, focus})
   <div ref="box" class="composer" :class="{compact}" @keydown="keydown">
     <small v-if="attachWarning" role="alert">{{ attachWarning }}</small>
     <div v-if="selectedAgent || (!fixedDevice && s.deviceId) || s.files.length || s.references.length" class="context">
-      <span v-if="selectedAgent"><Icon name="bot" :size="16"/>@{{ selectedAgent.name }}
+      <span v-if="selectedAgent" class="agent" :title="selectedAgent.name"><Icon :name="selectedAgent.icon || 'bot'" :size="16"/><b>@{{ selectedAgent.name }}</b>
         <button v-if="s.agent && (!integrated || (!s.remoteId && !generating))" title="移除智能体" aria-label="移除智能体" @click="s.agent=null"><Icon name="close" :size="14"/></button>
+      </span>
+      <span v-if="agentDocs.length" class="agent-docs" :title="agentDocs.map(doc=>doc.name).join('、')">
+        <Icon name="book" :size="15"/>{{ integrated ? '每轮附带' : '关联' }} {{ agentDocs.length }} 份资料{{ integrated ? '摘录' : '' }}
       </span>
       <span v-if="!fixedDevice && device">
         <button title="查看信号量" @click="open('signals',$event.currentTarget)"><Icon name="devices" :size="16"/>{{ device.name }}<Icon name="chevronDown" :size="13"/></button>
@@ -258,11 +262,11 @@ defineExpose({fill, showPreview, onboard, focus})
         <header>
           <button :class="{selected:menu==='agents'}" @click="menu='agents';filter=''">智能体</button>
           <button v-if="!compact" :class="{selected:menu==='devices'}" @click="menu='devices';filter=''">业务设备</button>
-          <small v-if="menu==='agents'">{{ integrated ? '平台 · '+availableAgents.length : '模拟数据' }}</small>
+          <small v-if="menu==='agents'">{{ integrated ? '集成' : '模拟' }} · {{ availableAgents.length }}</small>
           <button v-else class="selected" @click="menu='onboard'">接入引导</button>
         </header>
         <input v-model="filter" ref="search" :placeholder="menu==='agents'?'搜索智能体':'搜索站点、设备名称或编号'"
-               @keydown.enter.prevent="menu==='agents' && availableAgents.length===1 && choose('agent',availableAgents[0])">
+               @keydown.enter.prevent="!$event.isComposing && menu==='agents' && availableAgents.length===1 && choose('agent',availableAgents[0])">
         <template v-if="menu==='agents'">
           <small v-if="integrated && s.remoteId">当前会话已绑定智能体，请在新会话中切换。</small>
           <button v-for="a in availableAgents" :key="a.id" :aria-pressed="selectedAgent?.id===a.id"
@@ -337,7 +341,9 @@ button:hover:not(:disabled),button.selected,.choice[aria-pressed=true] {color:va
 .context {gap:7px; flex-wrap:wrap; margin-bottom:11px; max-height:112px; overflow:auto}
 .context span {gap:6px; color:var(--accent); font-size:13px; padding:5px 8px; border-radius:8px; background:var(--wash); max-width:100%}
 .context button {gap:5px}
+.context .agent-docs {font-size:12px;cursor:help}
 .context .filename {background:#f2f5fa; color:#52617e}
+.context .agent b {overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:500}
 .filename b,.reference b {overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:210px; font-weight:500}
 .add[aria-expanded=true] {background:var(--wash); color:var(--accent); border-color:#c6cbff}
 .picker.sources {width:184px; padding:6px; border-radius:13px; color:#202531}

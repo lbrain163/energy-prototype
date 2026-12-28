@@ -4,6 +4,8 @@ import {provide,computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, w
 import { useRoute, useRouter } from 'vue-router'
 import {integrated,platform,connect,messagesFor} from './openPlatform.js'
 import {displayQuestion} from './liveChat.js'
+import {restorePersonalSession} from './personalAgents.js'
+import {preferences} from './preferences.js'
 import Icon from './Icon.vue'
 import TopBar from './TopBar.vue'
 import Chat from './Chat.vue'
@@ -99,12 +101,13 @@ function continueExample(session) {
 const deviceSessions = computed(()=>cache('devices',()=>Object.fromEntries(DEVICES.map(({id})=>[id,newSession(null,id)]))))
 const project = ref(projectList[0])
 const projectSessions = computed(()=>cache('projects',()=>Object.fromEntries(projectList.map(({id})=>[id,{...newSession(),period:'day'}]))))
-// 直达链接仅记录页面、模板和项目标识，不包含用户问答或个人资料。
+// 直达链接仅记录页面、设置分区、模板和项目标识，不包含用户问答或个人资料。
 const linkedViews = ['workbench','knowledge','settings']
-watch(() => [route.query.project, route.query.view, route.query.preview], ([id, view, preview]) => {
+watch(() => [route.query.project, route.query.view, route.query.preview, route.query.section], ([id, view, preview, section]) => {
   const target = projectList.find(item => item.id === id)
   if (target) project.value = target
   const next = target ? 'projects' : linkedViews.includes(view) ? view : null
+  if (next==='settings' && ['agents','mode','memory','prompts'].includes(section)) preferences.section=section
   if (next==='workbench') {
     if (templateFor(preview)) openDesk('preview-'+preview)
     else if (desk.view.startsWith('preview-')) openDesk('gallery')
@@ -112,6 +115,11 @@ watch(() => [route.query.project, route.query.view, route.query.preview], ([id, 
   if (next) page.value = pages.find(p => p.id === next)
   else if (linkedViews.includes(page.value.id) || page.value.id === 'projects') page.value = pages[0]
 }, {immediate:true})
+watch(()=>preferences.section, section=>{
+  if (page.value.id==='settings' && route.query.view==='settings' && route.query.section!==section) {
+    router.replace({query:{...route.query,section}})
+  }
+})
 watch(()=>desk.view, id=>{
   if (route.query.view!=='workbench' || page.value.id!=='workbench') return
   const preview = id.startsWith('preview-') ? id.slice(8) : undefined
@@ -147,8 +155,9 @@ function navigate(id, fromRail = false) {
   const projectId = id === 'projects' ? project.value.id : undefined
   const view = linkedViews.includes(id) ? id : undefined
   const preview = id==='workbench' && activeBoard.value?.preview ? activeBoard.value.kind : undefined
-  if (route.query.project !== projectId || route.query.view !== view || route.query.preview !== preview) {
-    router.replace({query:{...route.query, project:projectId, view, preview}})
+  const section = id==='settings' ? preferences.section : undefined
+  if (route.query.project !== projectId || route.query.view !== view || route.query.preview !== preview || route.query.section !== section) {
+    router.replace({query:{...route.query, project:projectId, view, preview, section}})
   }
   if (fromRail) collapsed.value = same ? !collapsed.value : false
   else if (compact.matches) collapsed.value = true
@@ -181,6 +190,7 @@ function addSession() {
 function askAgent(agent) {
   addSession()
   active.value.agent=agent
+  nextTick(() => document.querySelector('.ai-main #draft')?.focus())
 }
 function usePrompt(text) {
   addSession()
@@ -215,9 +225,9 @@ watch(()=>platform.history,rows=>{
   const ids=new Set(local.map(s=>s.remoteId))
   for (const row of rows) {
     if (ids.has(row.id)) continue
-    const agent=platform.agents.find(a=>a.id===row.agentId)
+    const agent=restorePersonalSession(row.id,row.agentId) || platform.agents.find(a=>a.id===row.agentId)
     local.push({...newSession(),name:displayQuestion(row.title || '') || agent?.name || '平台会话',
-      remoteId:row.id,agent,unloaded:true})
+      remoteId:row.id,remoteBaseId:row.agentId,agent,unloaded:true})
   }
   current.value.sessions=local
 })
@@ -226,7 +236,7 @@ provide('registerConversation',session=>{
   if (!current.value.active) active.value=sessions.value[0]
   current.value.sessions=[session,...sessions.value.filter(s=>s.remoteId!==session.remoteId)]
   if (!platform.history.some(h=>h.id===session.remoteId)) {
-    platform.history.unshift({id:session.remoteId,agentId:session.agent.id,title:session.name})
+    platform.history.unshift({id:session.remoteId,agentId:session.remoteBaseId,title:session.name})
   }
 })
 function resize() { collapsed.value = compact.matches }
