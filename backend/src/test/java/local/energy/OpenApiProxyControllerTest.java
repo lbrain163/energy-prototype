@@ -81,6 +81,7 @@ class OpenApiProxyControllerTest {
         String cookie = mvc.perform(get(DESK).header("X-Forwarded-Prefix", "/energy"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.role").value("lead")).andExpect(jsonPath("$.actions[0]").value("request"))
+                .andExpect(jsonPath("$.platformChat").value(true))
                 .andReturn().getResponse().getHeader("Set-Cookie");
         assertTrue(cookie.contains("Path=/energy" + ROOT));
         return new Cookie("EnergyOpenClient", cookie.split(";")[0].split("=")[1]);
@@ -167,16 +168,33 @@ class OpenApiProxyControllerTest {
         assertNotEquals(original, manager);
         assertEquals("/open/v1/agents/12/chat", last.getRequestURI().toString());
         assertEquals(json.readTree("{\"question\":\"查询\"}"), json.readTree(sent));
-        JsonNode dispatch = changeRole(cookie, "dispatch");
+        changeRole(cookie, "dispatch");
         mvc.perform(post(DESK + "/chat").cookie(cookie).contentType("application/json").content(message))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").exists());
-        String other = json.createObjectNode().put("version", dispatch.get("version").asLong())
-                .put("role", "dispatch").put("agentId", 12).put("question", "查询").toString();
-        mvc.perform(post(DESK + "/chat").cookie(cookie).contentType("application/json").content(other))
-                .andExpect(status().isOk());
-        assertNotEquals(manager, upstreamHeader("X-Energy-Client"));
-        assertNotEquals(original, upstreamHeader("X-Energy-Client"));
-        assertEquals(3, hits.get());
+        assertEquals(2, hits.get());
+    }
+
+    private void assertPlatformBlocked(Cookie cookie, JsonNode desk) throws Exception {
+        assertEquals(json.getNodeFactory().booleanNode(false), desk.get("platformChat"));
+        String body = json.createObjectNode().put("version", desk.get("version").asLong())
+                .put("role", desk.get("role").asText()).put("agentId", 12).put("question", "查询其他站点").toString();
+        mvc.perform(post(DESK + "/chat").cookie(cookie).contentType("application/json").content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void restrictedRolesNeverReachPlatformChatEvenAfterAssignment() throws Exception {
+        Cookie cookie = deskCookie();
+        assertPlatformBlocked(cookie, changeRole(cookie, "field"));
+        act(cookie, changeRole(cookie, "lead"), "request", "", 200);
+        JsonNode dispatch = changeRole(cookie, "dispatch");
+        assertPlatformBlocked(cookie, dispatch);
+        assertPlatformBlocked(cookie, act(cookie, dispatch, "assign", "", 200));
+        JsonNode field = changeRole(cookie, "field");
+        assertTrue(field.get("visible").asBoolean());
+        assertPlatformBlocked(cookie, field);
+        assertEquals(0, hits.get());
+        assertTrue(changeRole(cookie, "lead").get("platformChat").asBoolean());
     }
 
     @Test

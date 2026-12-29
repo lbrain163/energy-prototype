@@ -70,7 +70,8 @@ onBeforeUnmount(()=>document.removeEventListener('pointerdown',outside))
       <input hidden type="file" ref="upload" accept=".txt,.md,.csv" @change="filePicked">
       <button v-if="d.mode==='live'" class="attach" title="添加文本资料（前 1200 字随本轮问题发送到平台）" aria-label="添加文本资料" @click="menu='';upload.click()"><Icon name="clip" :size="19"/></button>
       <button @click="toggle('skills')" aria-label="选择技能" :aria-expanded="menu==='skills'"><Icon name="work" :size="16"/><span>选择技能</span><Icon name="chevronDown" :size="13"/></button>
-      <button class="select" aria-label="问答模式与智能体" :aria-expanded="menu==='mode'" @click="toggle('mode')">
+      <span v-if="d.mode==='scoped'" class="scope" title="仅使用当前岗位可查看的演示资料，不调用通用知识库"><Icon name="book" :size="16"/>岗位资料</span>
+      <button v-else class="select" aria-label="问答模式与智能体" :aria-expanded="menu==='mode'" @click="toggle('mode')">
         <Icon name="model" :size="16"/><span>{{ d.mode==='mock'?'模拟问答':agent?.name || '智能匹配' }}</span><Icon name="chevronDown" :size="14"/>
       </button>
       <button v-if="running" class="go" aria-label="停止生成" @click="d.stop"><i/></button>
@@ -104,7 +105,9 @@ textarea::placeholder {color:#8d99ae}
 button {font-size:13px; color:#455676; padding:7px 9px; border-radius:8px; white-space:nowrap; min-width:0}
 button:hover,button[aria-expanded=true],button[aria-pressed=true] {background:#eef3ff;color:var(--accent)}
 .attach {padding:7px; border:1px solid var(--line); border-radius:50%; flex:none}
-.select {margin-left:auto}
+.select,.scope {margin-left:auto}
+.scope {color:#54678b;font-size:13px;display:flex;align-items:center;gap:7px;padding-right:7px}
+.scope svg {color:var(--accent)}
 .select svg:first-child {color:var(--accent)}
 span {overflow:hidden; text-overflow:ellipsis}
 .go {border-radius:50%; background:var(--accent); color:white; padding:9px; flex:none; margin-left:6px}

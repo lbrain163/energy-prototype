@@ -49,6 +49,11 @@ final class DeskSessions {
         long version = System.currentTimeMillis();
         final List<Map<String, Object>> events = new ArrayList<>();
 
+        // 上游通用问答无法按站点或工单裁剪资料，限定范围的岗位只使用本地任务。
+        boolean canUsePlatformChat() {
+            return role.equals("lead");
+        }
+
         Map<String, Object> view() {
             boolean visible = !role.equals("field") || !(stage.equals("new") || stage.equals("requested"));
             List<String> actions = new ArrayList<>();
@@ -59,6 +64,7 @@ final class DeskSessions {
             snapshot.put("role", role);
             snapshot.put("version", version);
             snapshot.put("visible", visible);
+            snapshot.put("platformChat", canUsePlatformChat());
             snapshot.put("stage", visible ? stage : "new");
             snapshot.put("actions", actions);
             snapshot.put("events", visible ? new ArrayList<>(events) : Collections.emptyList());
@@ -90,7 +96,7 @@ final class DeskSessions {
         return desk.view();
     }
 
-    synchronized void check(String browser, String role, long version) {
+    private Desk checkedDesk(String browser, String role, long version) {
         Desk desk = desks.get(browser);
         if (desk == null || desk.version != version) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "岗位或任务进度已变化，请刷新后重试");
@@ -98,11 +104,17 @@ final class DeskSessions {
         if (!desk.role.equals(role)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "当前演示岗位不匹配，请重新选择");
         }
+        return desk;
+    }
+
+    synchronized void checkChat(String browser, String role, long version) {
+        if (!checkedDesk(browser, role, version).canUsePlatformChat()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "当前岗位仅支持授权范围内的本地任务");
+        }
     }
 
     synchronized Map<String, Object> act(String browser, String role, long version, String action, String note) {
-        check(browser, role, version);
-        Desk desk = desks.get(browser);
+        Desk desk = checkedDesk(browser, role, version);
         for (Step step : Step.values()) {
             if (!step.action.equals(action) || !step.allowed(desk)) continue;
             if (note.length() > 500) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "交接说明不能超过 500 字");

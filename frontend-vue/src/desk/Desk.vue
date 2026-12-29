@@ -175,6 +175,7 @@ onBeforeUnmount(()=>{document.removeEventListener('keydown',keys);clearTimeout(t
                 <p><Icon name="check" :size="15"/>{{r.yes}}</p>
                 <p><Icon name="close" :size="15"/>不可{{r.no}}</p>
               </button>
+              <p>运营负责人可使用本体平台通用智能体。调度和现场岗位仅使用各自可见的演示资料。</p>
               <p>演示账号支持自由切换。工单操作由服务端按岗位和进度校验，仅影响本浏览器的演示流程。切换会停止正在生成的回答。</p>
               <p v-if="d.error" role="alert">{{d.error}}</p>
             </template>

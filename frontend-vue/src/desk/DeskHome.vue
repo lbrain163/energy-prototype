@@ -51,7 +51,8 @@ const useSkill=sk=>emit('run',sk.prompt,sk.id)
     <GoalBox ref="goal" :desk="d" @run="(...args)=>emit('run',...args)"/>
     <div class="under">
       <button @click="emit('drawer','roles')"><Icon name="network" :size="15"/>{{ d.role.scope }}<Icon name="chevronRight" :size="13"/></button>
-      <span v-if="d.mode==='live' && d.agentError">平台暂不可用 <button @click="d.changeMode('mock')">使用模拟问答</button></span>
+      <span v-if="d.mode==='scoped'">仅使用岗位可见的演示资料</span>
+      <span v-else-if="d.mode==='live' && d.agentError">平台暂不可用 <button @click="d.changeMode('mock')">使用模拟问答</button></span>
       <span v-else>{{d.mode==='live'?'集成问答 · 任务上下文将发送至本体平台':'模拟问答 · 使用本地业务样本'}}</span>
     </div>
     <section>

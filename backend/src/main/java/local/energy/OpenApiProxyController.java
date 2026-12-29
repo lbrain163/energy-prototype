@@ -106,7 +106,7 @@ public class OpenApiProxyController {
         require(body.size() == 4 && body.path("role").isTextual());
         String role = body.get("role").textValue();
         String browser = OpenApiRelay.browserId(req, res);
-        desks.check(browser, role, positiveNumber(body.path("version")));
+        desks.checkChat(browser, role, positiveNumber(body.path("version")));
         // 不接受 sessionId，避免复用原版或其他岗位的会话。
         relay.sendDeskChat(res, positiveNumber(body.path("agentId")), questionOnly(body), browser, role);
     }

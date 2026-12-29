@@ -32,7 +32,9 @@ async function checked(response) {
 
 export function useDesk() {
   const snapshot=ref(null), busy=ref(false), error=ref(''), storageError=ref('')
-  const agents=ref([]), agentError=ref(''), selected=ref(0), mode=ref('live')
+  const agents=ref([]), agentError=ref(''), selected=ref(0), preferredMode=ref('live')
+  // 上游通用知识检索没有站点、工单级过滤。受限岗位只使用岗位资料。
+  const mode=computed(()=>snapshot.value?.platformChat===true ? preferredMode.value : 'scoped')
   const records=ref([]), currentId=ref(null), drafts=reactive({})
   const current=computed(()=>records.value.find(r=>r.id===currentId.value))
   const role=computed(()=>roles[snapshot.value?.role])
@@ -41,16 +43,18 @@ export function useDesk() {
   const controllers=new Map()
   const pending=computed(()=>snapshot.value?.actions.some(a=>a!=='reset'))
   let disposed=false
-  try { mode.value=localStorage.getItem(key+'mode') || (localStorage.getItem('energy.demo.qa-mode.v1')==='mock' ? 'mock' : 'live') } catch {}
+  try { preferredMode.value=localStorage.getItem(key+'mode') || (localStorage.getItem('energy.demo.qa-mode.v1')==='mock' ? 'mock' : 'live') } catch {}
   function changeMode(value) {
-    mode.value=value
+    if (!snapshot.value?.platformChat) return
+    preferredMode.value=value
     if (value==='live' && !agents.value.length) loadAgents()
     try { localStorage.setItem(key+'mode',value) } catch { storageError.value='本次选择仅在当前页面有效。' }
   }
   function readRecords(state) {
     try {
       const rows=taskKeys(state.role).map(k=>JSON.parse(localStorage.getItem(k)))
-      return rows.filter(r=>r?.id && r.role===state.role && r.messages?.length && (canSee(state) || !r.assigned)).map(r=>{
+      return rows.filter(r=>r?.id && r.role===state.role && r.messages?.length &&
+        (state.platformChat || r.scoped) && (canSee(state) || !r.assigned)).map(r=>{
         for (const m of r.messages) if (m.running) { m.running=false; m.error='上次任务已中断，可重新执行。' }
         return r
       }).sort((a,b)=>b.updated-a.updated)
@@ -82,6 +86,7 @@ export function useDesk() {
       records.value=readRecords(state)
     }
     snapshot.value=state
+    if (changed && mode.value==='live' && !agents.value.length) loadAgents()
   }
   async function sync(path='',data) {
     if (busy.value) return false
@@ -164,7 +169,7 @@ export function useDesk() {
     const choice=selected.value
     const agent=isLive && agentFor(result,choice)
     const control=new AbortController()
-    const fresh=existing || {id:id(),role:state.role,title:question.slice(0,60),messages:[],assigned:state.role==='field' && canSee(state)}
+    const fresh=existing || {id:id(),role:state.role,scoped:mode.value==='scoped',title:question.slice(0,60),messages:[],assigned:state.role==='field' && canSee(state)}
     currentId.value=fresh.id
     records.value=[fresh,...records.value.filter(t=>t.id!==fresh.id)]
     const task=current.value
@@ -174,7 +179,7 @@ export function useDesk() {
     const {agentPattern,...report}=result
     const steps=result.steps || []
     task.messages.push({question,resolved:resolved!==question?resolved:undefined,steps,done:0,answer:'',running:true,blocked:!!result.blocked,
-      agent:result.blocked?'权限检查':isLive ? agent?.name || '集成问答' : '模拟问答',
+      agent:result.blocked?'权限检查':isLive ? agent?.name || '集成问答' : state.platformChat?'模拟问答':'岗位资料 · 演示',
       file:attachment?.name, preferred, at:task.updated})
     const m=task.messages.at(-1)
     save(task)
