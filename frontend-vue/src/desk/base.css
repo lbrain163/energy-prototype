@@ -1,0 +1,108 @@
+.energy-desk {
+  --accent:#395ff5;--ink:#192942;--muted:#728099;--line:#e4eaf4;--wash:#eaf0ff;
+  display:flex;height:100vh;height:100dvh;isolation:isolate;overflow:hidden;background:#fbfcff;
+  font:14px/1.55 "PingFang SC","Microsoft YaHei",Arial,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased
+}
+.energy-desk *, .energy-desk *::before, .energy-desk *::after {box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#cdd6e6 transparent}
+:where(.energy-desk) :where(h1,h2,h3,h4,p,button,input,textarea,select,dialog) {margin:0;padding:0}
+:where(.energy-desk) :where(button,input,textarea,select,dialog) {font:inherit;border:none;background:none;color:inherit}
+:where(.energy-desk) button {cursor:pointer;touch-action:manipulation}
+:where(.energy-desk) button:disabled {cursor:not-allowed}
+.energy-desk :focus-visible {outline:2px solid #7e98ef;outline-offset:2px}
+.energy-desk svg {vertical-align:middle;flex:none}
+.energy-desk .sidebar {display:flex;flex-direction:column;width:238px;padding:0 15px;flex:none;background:#f4f7fc;border-right:1px solid #e5eaf3;min-height:0}
+.energy-desk .wordmark {display:flex;align-items:center;height:73px;flex:none;gap:11px;margin-left:8px}
+.energy-desk .wordmark img {width:80px;object-fit:contain}
+.energy-desk .wordmark strong {font-size:18px;border-left:1px solid #c6cfde;line-height:1.2;padding-left:11px}
+.energy-desk .sidebar button {display:flex;align-items:center;gap:12px;width:100%;color:#475972;text-align:left;border-radius:10px;padding:11px 14px;font-size:14px}
+.energy-desk .sidebar button:hover {background:#e9effb}
+.energy-desk .sidebar button.new-task {background:var(--accent);color:white;font-weight:550;margin:11px 0 21px;box-shadow:0 4px 8px #355fe31c}
+.energy-desk .sidebar button.new-task:hover {background:#2952e5}
+.energy-desk .new-task kbd {font:12px/1.6 Arial, sans-serif;color:#fff;margin-left:auto;opacity:.8;border:1px solid #ffffff70;border-radius:5px;padding:0 6px}
+.energy-desk .sidebar nav {display:grid;gap:3px}
+.energy-desk .sidebar nav button {font-weight:500;font-size:15px}
+.energy-desk .sidebar button:is([aria-current=page],[aria-current=true]) {background:#e3ebff;color:#2e58e4;font-weight:600}
+.energy-desk .sidebar nav small {font-size:12px;min-width:19px;text-align:center;border-radius:7px;color:#cc5427;background:#ffe6d7;margin-left:auto}
+.energy-desk .recent {border-top:1px solid #dfe6f0;margin-top:23px;min-height:0;overflow:auto;flex:1;padding-top:20px}
+.energy-desk .recent h3 {color:#8391ab;font-size:12px;font-weight:500;padding:0 12px 10px}
+.energy-desk .recent button {font-size:13px;color:#586780;padding:10px 12px;gap:9px}
+.energy-desk .recent button svg {color:#8292ad}
+.energy-desk .recent span,.energy-desk .top strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.energy-desk .end {padding:12px 0 18px;border-top:1px solid #dfe6f0}
+.energy-desk .end button {font-size:13px}
+.energy-desk .back,.energy-desk .return {transform:rotate(180deg)}
+.energy-desk .stage {min-width:0;flex:1;display:flex;flex-direction:column;background:radial-gradient(ellipse at 73% 0%,#eff6ff 0%,transparent 51%),linear-gradient(#f9fbff 0%,#fff 86%)}
+.energy-desk .top {flex:none;display:flex;height:68px;align-items:center;gap:16px;padding:0 28px;color:#4f607a}
+.energy-desk .top strong {color:#2b3a55;font-weight:600;font-size:16px}
+.energy-desk .top button {flex:none}
+.energy-desk .top button:hover {color:var(--accent)}
+.energy-desk .identity,.energy-desk .access {display:flex;align-items:center;gap:10px;text-align:left}
+.energy-desk .access {margin-left:auto;font-size:13px;border-right:1px solid #dae1f0;padding-right:18px;gap:6px}
+.energy-desk .identity div {font-weight:600;color:#273958;line-height:1.45}
+.energy-desk .identity small {display:block;color:var(--muted);font-size:11px;font-weight:400}
+.energy-desk .identity i,.energy-desk .role-card i {width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;color:white;font-weight:600;font-size:15px;font-style:normal}
+.energy-desk .stage>main {overflow:auto;flex:1}
+.energy-desk .stage>main.chatroom {overflow:hidden;background:#f8faff}
+.energy-desk .error {margin:0 18px 6px;font-size:13px;color:#ac4e24;background:#fff3df;padding:7px 15px;border-radius:9px}
+.energy-desk .error button,.energy-desk .connecting button {color:var(--accent)}
+.energy-desk .connecting {margin:auto;text-align:center;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:24px}
+.energy-desk .hamburger,.energy-desk .shade {display:none}
+.energy-desk dialog {position:fixed;inset:0 0 0 auto;width:min(490px,100vw);height:100%;max-width:100vw;max-height:100%;background:white;box-shadow:-10px 0 48px #0b244720;overflow:hidden}
+.energy-desk dialog::backdrop,.energy-desk .shade {background:#0b173449}
+.energy-desk dialog.confirm {inset:0;margin:auto;width:min(415px,92vw);height:auto;border-radius:16px}
+.energy-desk .sheet {display:flex;height:100%;flex-direction:column}
+.energy-desk .sheet>header,.energy-desk .role-card div,.energy-desk .role-card span,.energy-desk .role-card p,.energy-desk .actions {display:flex;align-items:center;gap:10px}
+.energy-desk .sheet>header {padding:18px 23px;border-bottom:1px solid var(--line);justify-content:space-between;font-size:17px}
+.energy-desk .sheet>header button {color:#62718a}
+.energy-desk .inside {overflow:auto;overscroll-behavior:contain;padding:22px}
+.energy-desk .inside>p {color:#596983;font-size:13px;line-height:1.8;margin-bottom:14px;overflow-wrap:anywhere}
+.energy-desk .inside>p[role=alert] {color:#a84921}
+.energy-desk .role-card {padding:15px 18px;border:1px solid var(--line);width:100%;border-radius:14px;text-align:left;color:#64738b;font-size:13px;margin-bottom:14px}
+.energy-desk .role-card:hover,.energy-desk .role-card[aria-pressed=true] {border-color:#8baaff;background:#f5f8ff}
+.energy-desk .role-card b {color:var(--ink);font-size:15px}
+.energy-desk .role-card span {margin-left:auto;color:var(--accent);gap:5px}
+.energy-desk .role-card p {margin-top:8px;color:#425270;align-items:flex-start}
+.energy-desk .role-card p svg {color:#6184d4;margin-top:2px}
+.energy-desk .role-card p:nth-of-type(2) svg {color:#009978}
+.energy-desk .role-card p:last-child svg {color:#d56344}
+.energy-desk .toast {position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#142748;color:white;font-size:13px;padding:9px 17px;border-radius:10px;white-space:nowrap;z-index:12;pointer-events:none}
+.energy-desk .sheet .toast {left:auto;right:25px;transform:none}
+.energy-desk .actions {justify-content:flex-end}
+.energy-desk .actions button {padding:8px 13px;border-radius:8px}
+.energy-desk .actions button:last-child {background:#d73852;color:white}
+.energy-desk .library {width:90%;max-width:915px;margin:4vh auto}
+.energy-desk .lib-head,.energy-desk .lib-head label,.energy-desk .entry,.energy-desk .entry button:first-child {display:flex;align-items:center;gap:12px}
+.energy-desk .lib-head {justify-content:space-between;flex-wrap:wrap}
+.energy-desk .lib-head h1 {font-size:24px}
+.energy-desk .lib-head label {border:1px solid var(--line);background:white;color:var(--muted);padding:9px 12px;border-radius:10px}
+.energy-desk .lib-head input {width:180px;outline:none}
+.energy-desk .lib-head label:focus-within {border-color:#8ca0f1}
+.energy-desk .library>p,.energy-desk .entry small {color:var(--muted);font-size:13px;display:block;margin-top:7px}
+.energy-desk .entries {margin-top:22px;background:white;border:1px solid var(--line);border-radius:16px}
+.energy-desk .entry {padding:0 18px;justify-content:space-between}
+.energy-desk .entry+.entry {border-top:1px solid var(--line)}
+.energy-desk .entry button:first-child {flex:1;min-width:0;overflow-wrap:anywhere;text-align:left;padding:16px 0;gap:16px}
+.energy-desk .entry button:last-child {padding:7px;color:#8894aa}
+.energy-desk .entry button:hover,.energy-desk .entry button:first-child svg {color:var(--accent)}
+.energy-desk .library .empty {display:grid;justify-items:center;margin-top:15vh;gap:15px;color:#7b8aa4}
+.energy-desk .empty button {color:var(--accent)}
+@media(min-width:901px) {.energy-desk.folded .sidebar {display:none}}
+@media(max-width:900px) {
+  .energy-desk .sidebar {display:none}
+  .energy-desk.mobile .sidebar {display:flex;position:absolute;inset:0 auto 0 0;z-index:31}
+  .energy-desk .shade {display:block;position:absolute;inset:0;z-index:30}
+  .energy-desk .hamburger {display:block}
+  .energy-desk .collapse {display:none}
+  .energy-desk .top {padding:0 16px;gap:10px}
+}
+@media(max-width:550px) {
+  .energy-desk .top {height:60px;gap:8px}
+  .energy-desk .access {font-size:0;padding-right:10px;gap:0}
+  .energy-desk .identity {gap:6px;font-size:13px}
+  .energy-desk .identity i {width:27px;height:27px;font-size:13px}
+  .energy-desk .inside {padding:15px}
+  .energy-desk .role-card {padding:13px; font-size:12px}
+  .energy-desk .role-card i {width:25px;height:25px;font-size:13px}
+  .energy-desk .role-card div {gap:6px;flex-wrap:wrap}
+  .energy-desk .role-card b {font-size:14px}
+}

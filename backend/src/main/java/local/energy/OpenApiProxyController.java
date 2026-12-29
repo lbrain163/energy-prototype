@@ -42,6 +42,7 @@ public class OpenApiProxyController {
             "(?i)(?![. ])[^\\\\/<>:\"|?*\\p{Cc}\\p{Cf}]+\\.(txt|md|csv|pdf|docx|xlsx|pptx)");
     private final ObjectMapper json;
     private final OpenApiRelay relay;
+    private final DeskSessions desks = new DeskSessions();
 
     public OpenApiProxyController(ObjectMapper json, @Value("${ontology.base:}") String base,
                                   @Value("${ontology.open-api-key:}") String key) {
@@ -68,23 +69,71 @@ public class OpenApiProxyController {
 
     @PostMapping(value = "/agents/{id}/chat", consumes = APPLICATION_JSON_VALUE)
     public void chat(@PathVariable String id, HttpServletRequest req, HttpServletResponse res) throws IOException {
+        JsonNode body = readJson(req);
+        require(body.size() == (body.has("sessionId") ? 2 : 1));
+        ObjectNode payload = questionOnly(body);
+        if (body.hasNonNull("sessionId")) {
+            payload.put("sessionId", Long.parseLong(positiveId(body.get("sessionId").asText())));
+        }
+        relay.send(req, res, "/agents/" + positiveId(id) + "/chat", TEXT_EVENT_STREAM, payload);
+    }
+
+    @GetMapping("/desk")
+    public Map<String, Object> desk(HttpServletRequest req, HttpServletResponse res) {
+        only(req);
+        return desks.snapshot(OpenApiRelay.browserId(req, res));
+    }
+
+    @PostMapping(value = "/desk/switch", consumes = APPLICATION_JSON_VALUE)
+    public Map<String, Object> switchDesk(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        JsonNode body = readJson(req);
+        require(body.size() == 1 && body.path("role").isTextual());
+        return desks.switchTo(OpenApiRelay.browserId(req, res), body.get("role").textValue());
+    }
+
+    @PostMapping(value = "/desk/act", consumes = APPLICATION_JSON_VALUE)
+    public Map<String, Object> act(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        JsonNode body = readJson(req);
+        require(body.size() == (body.has("note") ? 4 : 3) && body.path("role").isTextual()
+                && body.path("action").isTextual() && (!body.has("note") || body.get("note").isTextual()));
+        return desks.act(OpenApiRelay.browserId(req, res), body.get("role").textValue(),
+                positiveNumber(body.path("version")), body.get("action").textValue(), body.path("note").asText(""));
+    }
+
+    @PostMapping(value = "/desk/chat", consumes = APPLICATION_JSON_VALUE)
+    public void deskChat(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        JsonNode body = readJson(req);
+        require(body.size() == 4 && body.path("role").isTextual());
+        String role = body.get("role").textValue();
+        String browser = OpenApiRelay.browserId(req, res);
+        desks.check(browser, role, positiveNumber(body.path("version")));
+        // 不接受 sessionId，避免复用原版或其他岗位的会话。
+        relay.sendDeskChat(res, positiveNumber(body.path("agentId")), questionOnly(body), browser, role);
+    }
+
+    private JsonNode readJson(HttpServletRequest req) throws IOException {
         only(req);
         // 按实际字节数限制分块请求，先限制大小再解析 JSON。
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         StreamUtils.copyRange(req.getInputStream(), bytes, 0, MAX_CHAT_JSON);
         if (bytes.size() > MAX_CHAT_JSON) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "对话请求过大，请缩短内容");
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "请求过大，请缩短内容");
         }
         JsonNode body = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
                 DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(bytes.toByteArray());
-        require(body != null && body.isObject() && body.size() == (body.has("sessionId") ? 2 : 1));
+        require(body != null && body.isObject());
+        return body;
+    }
+
+    private ObjectNode questionOnly(JsonNode body) {
         String question = body.path("question").textValue();
         require(StringUtils.hasText(question) && question.length() <= 8000);
-        ObjectNode payload = json.createObjectNode().put("question", question.trim());
-        if (body.hasNonNull("sessionId")) {
-            payload.put("sessionId", Long.parseLong(positiveId(body.get("sessionId").asText())));
-        }
-        relay.send(req, res, "/agents/" + positiveId(id) + "/chat", TEXT_EVENT_STREAM, payload);
+        return json.createObjectNode().put("question", question.trim());
+    }
+
+    private static long positiveNumber(JsonNode node) {
+        require(node.isIntegralNumber() && node.canConvertToLong() && node.longValue() > 0);
+        return node.longValue();
     }
 
     @GetMapping("/knowledge/spaces")

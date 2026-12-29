@@ -88,13 +88,17 @@ watch([()=>route.params.id,()=>store.catalog], async ([id,catalog]) => {
       <header class="wb-header">
         <button class="wb-fold" aria-label="折叠菜单" @click="store.mini=!store.mini"><Glyph name="fold"/></button>
         <div class="wb-tools">
+          <button class="wb-desk-entry" title="打开 AI 工作台" @click.stop="router.push('/ai-desk')">
+            <svg viewBox="0 0 22 22" width="17" height="17" aria-hidden="true" fill="currentColor"><path d="M10 2C11.3 9 12 9.7 19 11c-7 1.3-7.7 2-9 9-1.3-7-2-7.7-9-9 7-1.3 7.7-2 9-9ZM18 0l1.2 3.8L23 5l-3.8 1.2L18 10l-1.2-3.8L13 5l3.8-1.2Z"/></svg>
+            <span>AI 工作台</span>
+          </button>
           <button class="wb-ontology-entry" title="打开 Ontology 智能平台" @click.stop="openOntology">
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4.2" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="4.4" cy="15.2" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="15.6" cy="15.2" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 6.1L5.3 13.4M10 6.1l4.7 7.3M6.2 15.2h7.6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Ontology 智能平台</span>
           </button>
           <button class="wb-chat-mode" title="切换到对话模式" @click.stop="openChat">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12v7.2H9.2L5.6 15v-2.3H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 8.6h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>对话模式</span>
           </button>
-          <button v-for="[title,key,target] in header" :key="key" :class="'wb-'+key" @click.stop="target ? navigate(target) : togglePopup(key)">
+          <button v-for="[title,key,target] in header" :key="key" :title="title" :aria-label="title" :class="'wb-'+key" @click.stop="target ? navigate(target) : togglePopup(key)">
             <img v-if="key==='robot'" :src="art + 'humanImgWork.png'" alt="">
             <Glyph v-else :name="key"/>
             <em v-if="key==='bell'">99+</em><span>{{title}}</span><i v-if="key==='user'"></i>
@@ -137,3 +141,23 @@ watch([()=>route.params.id,()=>store.catalog], async ([id,catalog]) => {
     <div class="wb-toast" role="status" v-if="store.message">{{store.message}}</div>
   </div>
 </template>
+
+<style scoped>
+.wb-tools>button.wb-desk-entry {
+  height:32px; padding:0 14px; border-radius:16px; background:linear-gradient(108deg,#1974f9,#485bf3);
+  color:white; font-size:13px; font-weight:550
+}
+.wb-tools>.wb-desk-entry:hover { color:white; background:#2457e6 }
+.wb-desk-entry svg { color:white }
+@media(max-width:1430px) {
+  .wb-tools { gap:clamp(7px,calc(10vw - 122px),18px) }
+  .wb-header { padding-inline:12px }
+}
+@media(max-width:1220px) {
+  .wb-tools>button:is(.wb-task,.wb-screen,.wb-robot,.wb-more,.wb-user) span { display:none }
+}
+@media(max-width:1060px) {
+  .wb-tools>button:is(.wb-search,.wb-bell) span { display:none }
+  .wb-tools { gap:12px }
+}
+</style>

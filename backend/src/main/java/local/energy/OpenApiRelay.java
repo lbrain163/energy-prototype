@@ -57,7 +57,7 @@ final class OpenApiRelay {
         });
     }
 
-    void send(HttpServletRequest req, HttpServletResponse res, String path, MediaType accept, Object payload) {
+    static String browserId(HttpServletRequest req, HttpServletResponse res) {
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("X-Content-Type-Options", "nosniff");
         HttpMethod method = HttpMethod.resolve(req.getMethod());
@@ -68,12 +68,28 @@ final class OpenApiRelay {
         if (site != null && !"same-origin".equals(site) && !"none".equals(site)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "不允许跨站访问");
         }
+        return clientId(req, res);
+    }
+
+    void send(HttpServletRequest req, HttpServletResponse res, String path, MediaType accept, Object payload) {
+        String browser = browserId(req, res);
+        send(HttpMethod.valueOf(req.getMethod()), res, path, accept, payload, browser);
+    }
+
+    // 工作台按岗位独立关联上游历史，避免进入原版会话列表。岗位已经服务端校验。
+    void sendDeskChat(HttpServletResponse res, long agent, Object payload, String browser, String role) {
+        send(HttpMethod.POST, res, "/agents/" + agent + "/chat", TEXT_EVENT_STREAM, payload,
+                digest("desk/" + role + "/" + browser));
+    }
+
+    private void send(HttpMethod method, HttpServletResponse res, String path, MediaType accept, Object payload,
+                      String client) {
         if (key.isEmpty() || !(base.startsWith("https://") || base.startsWith("http://"))) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "服务端尚未配置本体平台 OpenAPI");
         }
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(key);
-        headers.set("X-Energy-Client", clientId(req, res));
+        headers.set("X-Energy-Client", client);
         headers.setAccept(APPLICATION_JSON.equals(accept) ? Collections.singletonList(accept)
                 : Arrays.asList(accept, APPLICATION_JSON));
         if (payload != null) {
@@ -151,6 +167,10 @@ final class OpenApiRelay {
             res.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
         }
         // 平台只能看到摘要，拿到平台标识也无法直接把它当作浏览器凭据使用。
+        return digest(token);
+    }
+
+    private static String digest(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(UTF_8));
             return String.format("%064x", new BigInteger(1, digest));

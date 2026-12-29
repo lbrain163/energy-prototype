@@ -1,5 +1,6 @@
 package local.energy;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OpenApiProxyControllerTest {
     private static final String ROOT = "/api/ontology/open";
     private static final String FILES = ROOT + "/knowledge/files";
+    private static final String DESK = ROOT + "/desk";
     private final AtomicInteger hits = new AtomicInteger();
     private final ObjectMapper json = new ObjectMapper();
     private HttpServer stub;
@@ -73,6 +75,108 @@ class OpenApiProxyControllerTest {
 
     private String upstreamHeader(String name) {
         return last.getRequestHeaders().getFirst(name);
+    }
+
+    private Cookie deskCookie() throws Exception {
+        String cookie = mvc.perform(get(DESK).header("X-Forwarded-Prefix", "/energy"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.role").value("lead")).andExpect(jsonPath("$.actions[0]").value("request"))
+                .andReturn().getResponse().getHeader("Set-Cookie");
+        assertTrue(cookie.contains("Path=/energy" + ROOT));
+        return new Cookie("EnergyOpenClient", cookie.split(";")[0].split("=")[1]);
+    }
+
+    private JsonNode changeRole(Cookie cookie, String role) throws Exception {
+        return json.readTree(mvc.perform(post(DESK + "/switch").contentType("application/json").cookie(cookie)
+                .content(json.createObjectNode().put("role", role).toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value(role))
+                .andReturn().getResponse().getContentAsByteArray());
+    }
+
+    private JsonNode act(Cookie cookie, JsonNode state, String action, String note, int expected) throws Exception {
+        String body = json.createObjectNode().put("role", state.get("role").asText())
+                .put("version", state.get("version").asLong()).put("action", action).put("note", note).toString();
+        JsonNode result = json.readTree(mvc.perform(post(DESK + "/act").contentType("application/json")
+                .cookie(cookie).content(body)).andExpect(status().is(expected))
+                .andReturn().getResponse().getContentAsByteArray());
+        if (expected != 200) assertTrue(result.hasNonNull("message"));
+        return result;
+    }
+
+    @Test
+    void deskHandoffIsCheckedOnEveryChangeAndSharedOnlyInsideOneBrowser() throws Exception {
+        Cookie cookie = deskCookie();
+        JsonNode first = changeRole(cookie, "lead");
+        act(cookie, first, "assign", "", 403);
+        act(cookie, first, "request", "跟踪处置结果", 200);
+        act(cookie, first, "request", "重复提交", 409);
+        JsonNode hidden = changeRole(cookie, "field");
+        assertFalse(hidden.get("visible").asBoolean());
+        assertTrue(hidden.get("actions").isEmpty() && hidden.get("events").isEmpty());
+        act(cookie, hidden, "submit", "提前回填", 403);
+        JsonNode dispatch = changeRole(cookie, "dispatch");
+        assertEquals("跟踪处置结果", dispatch.at("/events/0/note").asText());
+        assertEquals("requested", dispatch.get("stage").asText());
+        JsonNode assigned = act(cookie, dispatch, "assign", "工程师乙", 200);
+        act(cookie, assigned, "submit", "代填", 403);
+        JsonNode field = changeRole(cookie, "field");
+        assertTrue(field.get("visible").asBoolean());
+        assertEquals("submit", field.at("/actions/0").asText());
+        act(cookie, field, "submit", " ", 400);
+        act(cookie, field, "submit", String.join("", Collections.nCopies(501, "测")), 400);
+        act(cookie, field, "submit", "待复核", 200);
+        JsonNode review = changeRole(cookie, "dispatch");
+        act(cookie, review, "reject", " ", 400);
+        act(cookie, review, "reject", "补充记录", 200);
+        JsonNode returned = changeRole(cookie, "field");
+        assertEquals("assigned", returned.get("stage").asText());
+        act(cookie, returned, "submit", "记录已补充", 200);
+        JsonNode done = act(cookie, changeRole(cookie, "dispatch"), "approve", "已核实", 200);
+        assertEquals("closed", done.get("stage").asText());
+        assertEquals(6, done.get("events").size());
+        act(cookie, done, "reset", "", 403);
+        mvc.perform(get(DESK).cookie(deskCookie())).andExpect(jsonPath("$.stage").value("new"))
+                .andExpect(jsonPath("$.events").isEmpty());
+        JsonNode reset = act(cookie, changeRole(cookie, "lead"), "reset", "", 200);
+        assertEquals("new", reset.get("stage").asText());
+        assertTrue(reset.get("events").isEmpty());
+        assertEquals(0, hits.get());
+    }
+
+    @Test
+    void deskChatRejectsSpoofedRolesStaleTabsAndForeignSessions() throws Exception {
+        Cookie cookie = deskCookie();
+        mvc.perform(get(ROOT + "/agents").cookie(cookie)).andExpect(status().isOk());
+        String original = upstreamHeader("X-Energy-Client");
+        JsonNode initial = changeRole(cookie, "lead");
+        String message = json.createObjectNode().put("version", initial.get("version").asLong())
+                .put("role", "lead").put("agentId", 12).put("question", "查询").toString();
+        mvc.perform(post(DESK + "/switch").cookie(cookie).contentType("application/json")
+                .content("{\"role\":\"admin\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post(DESK + "/switch").cookie(cookie).header("Sec-Fetch-Site", "cross-site")
+                .contentType("application/json").content("{\"role\":\"field\"}")).andExpect(status().isForbidden());
+        mvc.perform(post(DESK + "/chat").cookie(cookie).contentType("application/json")
+                .content(message.replace("lead", "field"))).andExpect(status().isForbidden());
+        mvc.perform(post(DESK + "/chat").cookie(cookie).contentType("application/json")
+                .content(message.replace("}", ",\"sessionId\":3}"))).andExpect(status().isBadRequest());
+        type = "text/event-stream";
+        payload = "event: end\ndata: {\"content\":\"完成\"}\n\n";
+        mvc.perform(post(DESK + "/chat").cookie(cookie).contentType("application/json").content(message))
+                .andExpect(status().isOk()).andExpect(content().string(payload));
+        String manager = upstreamHeader("X-Energy-Client");
+        assertNotEquals(original, manager);
+        assertEquals("/open/v1/agents/12/chat", last.getRequestURI().toString());
+        assertEquals(json.readTree("{\"question\":\"查询\"}"), json.readTree(sent));
+        JsonNode dispatch = changeRole(cookie, "dispatch");
+        mvc.perform(post(DESK + "/chat").cookie(cookie).contentType("application/json").content(message))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").exists());
+        String other = json.createObjectNode().put("version", dispatch.get("version").asLong())
+                .put("role", "dispatch").put("agentId", 12).put("question", "查询").toString();
+        mvc.perform(post(DESK + "/chat").cookie(cookie).contentType("application/json").content(other))
+                .andExpect(status().isOk());
+        assertNotEquals(manager, upstreamHeader("X-Energy-Client"));
+        assertNotEquals(original, upstreamHeader("X-Energy-Client"));
+        assertEquals(3, hits.get());
     }
 
     @Test

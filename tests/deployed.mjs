@@ -83,9 +83,23 @@ try {
       await page.waitForURL(route(id))
       await visible('.wb-page[data-page="' + id + '"] ' + selector)
     }
+    if (version === 'vue') {
+      await click('.wb-desk-entry')
+      await page.waitForURL(route('ai-desk'))
+      await visible('.energy-desk .identity[data-role]')
+      await visible('.energy-desk [data-skill]')
+      await click('.energy-desk .end button:last-child')
+      await page.waitForURL(route('p1'))
+      await visible('.hm-orders tbody tr')
+    }
     await click('.wb-ontology-entry')
-    await visible('.topbar [data-back]')
-    assert.equal(new URL(page.url()).pathname, base.pathname + 'shared/ontology-demo/index.html')
+    await visible('[data-back]')
+    if (version === 'vue') {
+      assert.equal(page.url(), route('ontology'))
+      await visible('#draft')
+    } else {
+      assert.equal(new URL(page.url()).pathname, base.pathname + 'shared/ontology-demo/index.html')
+    }
     await click('[data-back]')
     await page.waitForURL(route('p1'))
     await visible('.hm-orders tbody tr')
@@ -95,7 +109,7 @@ try {
   }
   await context.close()
   assert.equal(errors.size, 0, '部署检查发现异常')
-  console.log('入口统计、双版本登录、全景、工作台、点位、项目、本体往返和对话连接检查通过')
+  console.log('入口统计、双版本登录、全景、工作台、点位、项目、AI 工作台、本体往返和对话连接检查通过')
 } finally {
   await browser.close()
   for (const error of errors) console.error(error)
